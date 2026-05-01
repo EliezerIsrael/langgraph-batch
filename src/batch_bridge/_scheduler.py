@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+import asyncio
+import typing
+from collections import defaultdict
+
+from langgraph.types import Command
+
+
+class BatchBridgeScheduler(typing.Protocol):
+    async def submit(
+        self,
+        *,
+        graph_id: str,
+        thread_id: str,
+        input: dict[str, typing.Any],
+    ) -> None: ...
+
+    async def schedule_poll(
+        self,
+        *,
+        graph_id: str,
+        thread_id: str,
+        input: dict[str, typing.Any],
+        after_seconds: float,
+    ) -> None: ...
+
+    async def resume(
+        self,
+        *,
+        graph_id: str,
+        thread_id: str,
+        task_resumes: dict[str, typing.Any],
+    ) -> None: ...
+
+
+class LocalGraphScheduler:
+    """In-process scheduler for local LangGraph execution."""
+
+    def __init__(self) -> None:
+        self._graphs: dict[str, typing.Any] = {}
+        self._background_tasks: set[asyncio.Task[typing.Any]] = set()
+        self._locks: defaultdict[tuple[str, str], asyncio.Lock] = defaultdict(
+            asyncio.Lock
+        )
+
+    def register_graph(self, graph_id: str, graph: typing.Any) -> None:
+        self._graphs[graph_id] = graph
+
+    async def submit(
+        self,
+        *,
+        graph_id: str,
+        thread_id: str,
+        input: dict[str, typing.Any],
+    ) -> None:
+        graph = self._get_graph(graph_id)
+        lock = self._locks[(graph_id, thread_id)]
+        if lock.locked():
+            self._track_background_task(
+                self._invoke_when_available(graph_id, thread_id, input)
+            )
+            return
+        async with lock:
+            await graph.ainvoke(input, _config(thread_id, graph_id))
+
+    async def schedule_poll(
+        self,
+        *,
+        graph_id: str,
+        thread_id: str,
+        input: dict[str, typing.Any],
+        after_seconds: float,
+    ) -> None:
+        self._track_background_task(
+            self._delayed_poll(graph_id, thread_id, input, after_seconds)
+        )
+
+    async def resume(
+        self,
+        *,
+        graph_id: str,
+        thread_id: str,
+        task_resumes: dict[str, typing.Any],
+    ) -> None:
+        graph = self._get_graph(graph_id)
+        config = _config(thread_id, graph_id)
+        async with self._locks[(graph_id, thread_id)]:
+            await graph.ainvoke(
+                Command(resume=task_resumes),
+                config,
+            )
+            while True:
+                state = await graph.aget_state(config)
+                if not state.next:
+                    return
+                checkpoint_id = state.config["configurable"].get("checkpoint_id")
+                await graph.ainvoke(None, config)
+                next_state = await graph.aget_state(config)
+                next_checkpoint_id = next_state.config["configurable"].get(
+                    "checkpoint_id"
+                )
+                if next_checkpoint_id == checkpoint_id or _has_interrupts_on_next(
+                    next_state
+                ):
+                    return
+
+    async def drain(self) -> None:
+        idle_rounds = 0
+        while True:
+            if self._background_tasks:
+                idle_rounds = 0
+                await asyncio.gather(*self._background_tasks)
+            else:
+                idle_rounds += 1
+            if idle_rounds >= 3:
+                return
+            await asyncio.sleep(0)
+
+    async def _delayed_poll(
+        self,
+        graph_id: str,
+        thread_id: str,
+        input: dict[str, typing.Any],
+        after_seconds: float,
+    ) -> None:
+        if after_seconds > 0:
+            await asyncio.sleep(after_seconds)
+        await self._invoke_when_available(graph_id, thread_id, input)
+
+    async def _invoke_when_available(
+        self,
+        graph_id: str,
+        thread_id: str,
+        input: dict[str, typing.Any],
+    ) -> None:
+        graph = self._get_graph(graph_id)
+        async with self._locks[(graph_id, thread_id)]:
+            await graph.ainvoke(input, _config(thread_id, graph_id))
+
+    def _track_background_task(
+        self, coroutine: typing.Coroutine[typing.Any, typing.Any, typing.Any]
+    ) -> None:
+        task = asyncio.create_task(coroutine)
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
+
+    def _get_graph(self, graph_id: str) -> typing.Any:
+        try:
+            return self._graphs[graph_id]
+        except KeyError as exc:
+            raise ValueError(f"Graph {graph_id!r} is not registered") from exc
+
+
+_scheduler: BatchBridgeScheduler = LocalGraphScheduler()
+
+
+def get_scheduler() -> BatchBridgeScheduler:
+    return _scheduler
+
+
+def set_scheduler(scheduler: BatchBridgeScheduler) -> None:
+    global _scheduler
+    _scheduler = scheduler
+
+
+def register_graph(graph_id: str, graph: typing.Any) -> None:
+    scheduler = get_scheduler()
+    if not hasattr(scheduler, "register_graph"):
+        raise TypeError("Current scheduler does not support graph registration")
+    scheduler.register_graph(graph_id, graph)
+
+
+def _config(thread_id: str, graph_id: str) -> dict[str, dict[str, str]]:
+    return {"configurable": {"thread_id": thread_id, "graph_id": graph_id}}
+
+
+def _has_interrupts_on_next(state: typing.Any) -> bool:
+    next_nodes = set(state.next)
+    return any(
+        task.name in next_nodes and getattr(task, "interrupts", None)
+        for task in state.tasks
+    )

@@ -10,6 +10,7 @@ runtime assumptions.
 - `fake_platform_clients.py`: delayed provider API fakes.
 - `test_fake_platform_clients.py`: submit/poll lifecycle against those fakes.
 - `test_imports.py`: optional dependency boundaries.
+- `test_local_langgraph.py`: local LangGraph interrupt/resume integration.
 - `conftest.py`: AnyIO backend pinning.
 
 When adding a provider, add parser-level unit tests and fake-client lifecycle

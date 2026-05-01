@@ -79,8 +79,6 @@ version = "0.0.1rc0"
 source = { editable = "." }
 dependencies = [
     { name = "langgraph" },
-    { name = "langgraph-api" },
-    { name = "langgraph-sdk" },
 ]
 
 [package.optional-dependencies]
@@ -121,8 +119,6 @@ docs = [
 requires-dist = [
     { name = "anthropic", marker = "extra == 'anthropic'", specifier = ">=0.52.0" },
     { name = "langgraph", specifier = ">=0.2.66" },
-    { name = "langgraph-api", specifier = ">=0.0.33" },
-    { name = "langgraph-sdk", specifier = ">=0.1.51" },
     { name = "openai", marker = "extra == 'openai'", specifier = ">=1.61.1" },
 ]
 provides-extras = ["anthropic", "openai"]

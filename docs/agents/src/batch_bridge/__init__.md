@@ -13,7 +13,9 @@ Public exports currently include:
 - `patch_openai`
 - `OpenAIBridge`
 - `AnthropicBridge`
+- `LocalGraphScheduler`
+- `register_graph`
+- `set_scheduler`
 
 If a new provider is added, expose it here only through a lazy wrapper and add an
 import test that passes without installing the provider SDK.
-

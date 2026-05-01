@@ -1,33 +1,28 @@
 import asyncio
 import collections.abc
 import datetime
-import os
 import typing
 import uuid
 from collections import defaultdict
 
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.config import get_config
 from langgraph.constants import CONF, CONFIG_KEY_TASK_ID
 from langgraph.errors import GraphInterrupt
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, Send, interrupt
-from langgraph_api.graph import register_graph_sync
-from langgraph_sdk import get_client
 from typing_extensions import Annotated, TypedDict
 
+from batch_bridge._scheduler import get_scheduler, register_graph
 from batch_bridge.errors import BatchIngestException
 from batch_bridge.types import InFlightBatch, QueueItem, RemoveBatch, T, U, V
 
 if typing.TYPE_CHECKING:
     pass
 
-DEFAULT_THREAD_ID = "b0be531d-55f6-4b87-a309-23d2ed28d9da"
-USE_CRONS = os.getenv("LANGSMITH_LANGGRAPH_API_VARIANT") != "local_dev"
 BatchDecision = bool | typing.Awaitable[bool]
-
-
-_langgraph_client = get_client()
+CLEAR_STATE = {"__batch_bridge_op__": "clear"}
 
 
 class CompiledBridge(CompiledStateGraph, typing.Generic[T, U]):
@@ -46,7 +41,7 @@ class CompiledBridge(CompiledStateGraph, typing.Generic[T, U]):
             self.__graph_id__ = graph_id
         self.__output_coercer__ = __output_coercer__
 
-    async def wait(self, item: T, *, thread_id: str = DEFAULT_THREAD_ID) -> U:
+    async def wait(self, item: T, *, thread_id: str | None = None) -> U:
         result = await wait(item, bridge_id=self.__graph_id__, thread_id=thread_id)
         if self.__output_coercer__ is not None:
             result = self.__output_coercer__(result)
@@ -68,6 +63,8 @@ class Bridge:
         ] = None,
         graph_id: str = "BatchBridge",
         __output_coercer__: typing.Callable[[U], V] | None = None,
+        poll_interval_seconds: float = 30,
+        checkpointer: typing.Any = None,
         # job_ttl: typing.Optional[datetime.timedelta] = MISSING, # type: ignore
     ) -> CompiledBridge:
         if not asyncio.iscoroutinefunction(submit):
@@ -100,7 +97,7 @@ class Bridge:
                 result = [
                     *[
                         Send("poll_batch", batch_val)
-                        for batch_val in state["in_flight"]
+                        for batch_val in state.get("in_flight", [])
                     ],
                     "check_should_submit",
                 ]
@@ -115,39 +112,21 @@ class Bridge:
             # Start the poller
             batch_id = str(uuid.uuid4())
             configurable = get_config()[CONF]
-            assistant_id = configurable["assistant_id"]
-            if USE_CRONS:
-                await _langgraph_client.crons.create(
-                    assistant_id=assistant_id,
-                    schedule="* * * * * *",
-                    input={
-                        "event": "poll",
-                        "in_flight": InFlightBatch(
-                            batch_id=batch_id,
-                            batch_payload=batch_payload,
-                            origins=[task["origin"] for task in tasks],
-                        ),
-                    },
-                    multitask_strategy="reject",
-                )
-            else:
-                await _langgraph_client.runs.create(
-                    assistant_id=assistant_id,
-                    input={
-                        "event": "poll",
-                        "in_flight": InFlightBatch(
-                            batch_id=batch_id,
-                            batch_payload=batch_payload,
-                            origins=[task["origin"] for task in tasks],
-                        ),
-                    },
-                    multitask_strategy="reject",
-                    after_seconds=30,
-                )
+            bridge_thread_id = configurable["thread_id"]
+            in_flight = InFlightBatch(
+                batch_id=batch_id,
+                batch_payload=batch_payload,
+                origins=[task["origin"] for task in tasks],
+            )
+            await _schedule_poll(
+                graph_id=graph_id,
+                thread_id=bridge_thread_id,
+                after_seconds=poll_interval_seconds,
+            )
             return {
                 "last_submit_time": datetime.datetime.now(datetime.timezone.utc),
-                "tasks": "__clear__",
-                "in_flight": [],
+                "tasks": CLEAR_STATE,
+                "in_flight": in_flight,
             }
 
         async def check_should_submit(state: State):
@@ -182,22 +161,26 @@ class Bridge:
                     ] = result
                 await asyncio.gather(
                     *[
-                        _langgraph_client.runs.create(
+                        get_scheduler().resume(
                             thread_id=thread_id,
-                            assistant_id=assistant_id,
-                            command={"resume": task_resumes},
+                            graph_id=assistant_id,
+                            task_resumes=task_resumes,
                         )
                         for (assistant_id, thread_id), task_resumes in to_resume.items()
                     ]
                 )
-                # Stop polling for this batch in particular
-                if USE_CRONS:
-                    configurable = get_config()[CONF]
-                    await _langgraph_client.crons.delete(configurable["cron_id"])
                 return {
-                    "in_flight": RemoveBatch(state["batch_id"]),
+                    "in_flight": _remove_batch(state["batch_id"]),
                 }
+            configurable = get_config()[CONF]
+            await _schedule_poll(
+                graph_id=graph_id,
+                thread_id=configurable["thread_id"],
+                after_seconds=poll_interval_seconds,
+            )
 
+        if checkpointer is None:
+            checkpointer = InMemorySaver()
         compiled: CompiledBridge[typing.Any, typing.Any] = CompiledBridge(
             **(
                 StateGraph(State, input=InputSchema)
@@ -207,14 +190,14 @@ class Bridge:
                 .add_conditional_edges(
                     "__start__", route_entry, ["poll_batch", "check_should_submit"]
                 )
-                .compile(name=graph_id)
+                .compile(checkpointer=checkpointer, name=graph_id)
                 .__dict__
             ),
             graph_id=graph_id,
             __output_coercer__=__output_coercer__,
         )
 
-        register_graph_sync(graph_id, compiled)
+        register_graph(graph_id, compiled)
 
         return compiled
 
@@ -229,6 +212,8 @@ class Bridge:
             ]
         ] = None,
         graph_id: str = "BatchBridge",
+        poll_interval_seconds: float = 30,
+        checkpointer: typing.Any = None,
         # job_ttl: typing.Optional[datetime.timedelta] = MISSING, # type: ignore
     ) -> None:
         """Bridge construction is handled by __new__."""
@@ -239,12 +224,13 @@ async def wait(
     item: T,
     *,
     bridge_id: str,  # Graph ID (~ assistant_id) of the graph in your deployment.
-    thread_id: str = DEFAULT_THREAD_ID,
+    thread_id: str | None = None,
 ) -> None:
     configurable = get_config()[CONF]
     task_id = configurable[CONFIG_KEY_TASK_ID]
-    assistant_id = configurable["assistant_id"]
+    assistant_id = _current_graph_id(configurable)
     origin_thread_id = configurable["thread_id"]
+    bridge_thread_id = thread_id or f"{bridge_id}:{origin_thread_id}"
     task = {
         "task": item,
         "origin": {
@@ -261,17 +247,39 @@ async def wait(
             raise NotImplementedError(f"Unknown out of band type: {out_of_band}")
         return result
     except GraphInterrupt:
-        await _langgraph_client.runs.create(
-            thread_id=thread_id,
-            assistant_id=bridge_id,
-            if_not_exists="create",
-            multitask_strategy="enqueue",
+        await get_scheduler().submit(
+            thread_id=bridge_thread_id,
+            graph_id=bridge_id,
             input={
                 "event": "submit",
                 "tasks": task,
             },
         )
         raise
+
+
+async def _schedule_poll(
+    *,
+    graph_id: str,
+    thread_id: str,
+    after_seconds: float,
+) -> None:
+    await get_scheduler().schedule_poll(
+        graph_id=graph_id,
+        thread_id=thread_id,
+        after_seconds=after_seconds,
+        input={
+            "event": "poll",
+        },
+    )
+
+
+def _current_graph_id(configurable: dict[str, typing.Any]) -> str:
+    if graph_id := configurable.get("assistant_id") or configurable.get("graph_id"):
+        return graph_id
+    raise ValueError(
+        "BatchBridge local execution requires configurable['graph_id'] for caller graphs"
+    )
 
 
 async def _maybe_await(value: BatchDecision) -> bool:
@@ -336,27 +344,49 @@ def _map_results_to_origins(
     return [(origin, response) for origin in origins]
 
 
-def _reduce_batch(
-    existing: list[T] | None, new: T | list[T] | typing.Literal["__clear__"]
-) -> list[T]:
-    if new == "__clear__":
+def _reduce_batch(existing: list[T] | None, new: T | list[T] | dict) -> list[T]:
+    if _is_clear_state(new):
         return []
     existing = existing if existing is not None else []
     if isinstance(new, list):
+        if any(_is_clear_state(item) for item in new):
+            return []
         return [*existing, *new]
     return [*existing, new]
 
 
 def _reduce_in_flight(
     existing: list[InFlightBatch[T]] | None,
-    new: InFlightBatch[T] | list[InFlightBatch[T]] | RemoveBatch,
+    new: InFlightBatch[T] | list[InFlightBatch[T]] | RemoveBatch | dict,
 ) -> list[InFlightBatch[T]]:
+    if _is_clear_state(new):
+        return []
     existing = existing if existing is not None else []
+    if _is_remove_batch(new):
+        return [batch for batch in existing if batch["batch_id"] != new["batch_id"]]
     if isinstance(new, RemoveBatch):
         return [batch for batch in existing if batch["batch_id"] != new.batch_id]
+    if isinstance(new, list) and any(_is_clear_state(item) for item in new):
+        return []
     if isinstance(new, dict) and "batch_id" in new:
         new = [new]
     return [*existing, *new]
+
+
+def _is_clear_state(value: typing.Any) -> bool:
+    return isinstance(value, dict) and value.get("__batch_bridge_op__") == "clear"
+
+
+def _remove_batch(batch_id: str) -> dict[str, str]:
+    return {"__batch_bridge_op__": "remove_batch", "batch_id": batch_id}
+
+
+def _is_remove_batch(value: typing.Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and value.get("__batch_bridge_op__") == "remove_batch"
+        and "batch_id" in value
+    )
 
 
 async def _submit_after_minute(

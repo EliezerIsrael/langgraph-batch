@@ -3,6 +3,7 @@ import datetime
 import pytest
 
 from batch_bridge._base import (
+    CLEAR_STATE,
     _batch_exception,
     _map_results_to_origins,
     _maybe_await,
@@ -28,7 +29,7 @@ def test_reduce_batch_appends_items_and_can_clear() -> None:
         {"task": "a"},
         {"task": "b"},
     ]
-    assert _reduce_batch([{"task": "a"}], "__clear__") == []
+    assert _reduce_batch([{"task": "a"}], CLEAR_STATE) == []
 
 
 def test_reduce_in_flight_handles_remove_from_empty_state() -> None:

@@ -6,6 +6,7 @@ provider adapters.
 ## Ownership Boundaries
 
 - `_base.py`: LangGraph interrupt, queueing, polling, and resume mechanics.
+- `_scheduler.py`: local graph scheduling and the replaceable runtime boundary.
 - `_openai.py`: OpenAI Chat Completions Batch API shape.
 - `_anthropic.py`: Anthropic Message Batches shape.
 - `types.py`: internal coordination payloads shared across the core.
@@ -16,5 +17,6 @@ Provider adapters should not know how LangGraph resumption works. They should
 only submit batches and poll into BatchBridge's result shapes.
 
 The core should not know provider status names beyond `None` meaning "not
-ready" and mappings/sequences/exceptions meaning "ready enough to resume."
-
+ready" and mappings/sequences/exceptions meaning "ready enough to resume." It
+also should not import LangGraph Platform SDKs directly; use the scheduler
+boundary.

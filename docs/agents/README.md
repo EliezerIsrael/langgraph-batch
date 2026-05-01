@@ -20,6 +20,7 @@ contracts and runtime assumptions that are not obvious from code alone.
 - Failed resume attempts must not silently remove in-flight batch state.
 - Per-request provider failures should resume only that request with an
   out-of-band exception payload.
+- Core bridge behavior must run locally without LangGraph Platform SDKs.
 
 Start from the leaf doc for the file you are changing, then work back to this
 index when updating cross-module behavior.

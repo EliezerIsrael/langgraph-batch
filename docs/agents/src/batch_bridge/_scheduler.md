@@ -1,0 +1,42 @@
+# `src/batch_bridge/_scheduler.py`
+
+This module is the runtime boundary between BatchBridge and graph execution.
+The core no longer imports `langgraph_sdk` or `langgraph_api`.
+
+## LocalGraphScheduler
+
+`LocalGraphScheduler` runs compiled LangGraph graphs in-process. It owns:
+
+- a graph registry keyed by graph id;
+- background poll tasks;
+- per graph/thread locks for submit and resume operations.
+- a small per graph/thread queue for re-entrant submissions.
+
+Bridge graphs register themselves when constructed. Caller graphs must be
+registered explicitly with `register_graph("caller-id", compiled_graph)` and
+local graph invocations should include:
+
+```python
+{"configurable": {"thread_id": "...", "graph_id": "caller-id"}}
+```
+
+## Polling
+
+`schedule_poll` creates an asyncio task, sleeps for the requested delay, then
+invokes the bridge graph with `{"event": "poll", ...}`. Scheduled polls run
+through the same per graph/thread lock as direct submissions.
+
+When a graph/thread lock is already held, `submit` queues the invocation as a
+background task instead of waiting inline. This matters for sequential
+`bridge.wait(...)` calls inside one LangGraph node: polling batch A resumes the
+caller, the caller immediately interrupts again and submits batch B, and batch B
+must not mutate the bridge thread before batch A's poll update commits.
+
+Use `drain()` in tests to wait for all scheduled poll/resume/queued-submit work
+to finish.
+
+## Replacing the Scheduler
+
+Use `set_scheduler(...)` to install another implementation. A custom scheduler
+must provide `submit`, `schedule_poll`, and `resume` async methods with the same
+keyword arguments.

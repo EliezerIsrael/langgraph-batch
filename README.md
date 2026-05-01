@@ -28,8 +28,9 @@ For the Anthropic adapter:
 pip install -e ".[anthropic]"
 ```
 
-Since BatchBridge relies on LangGraph's durable execution and cron functionality, it must be
-run on the LangGraph platform.
+BatchBridge runs with local LangGraph graphs by default. Register caller graphs
+with `register_graph(...)` so the local scheduler can resume interrupted tasks.
+You can replace the scheduler with `set_scheduler(...)` for other runtimes.
 
 
 ## Example with OpenAI's Batch API
@@ -37,7 +38,7 @@ run on the LangGraph platform.
 BatchBridge has a native integration with OpenAI's Batch API:
 
 ```python
-from batch_bridge import patch_openai
+from batch_bridge import patch_openai, register_graph
 from openai import AsyncOpenAI
 from langgraph.graph import StateGraph
 from typing_extensions import Annotated, TypedDict
@@ -62,6 +63,9 @@ async def my_model(state: State):
 
 
 graph = StateGraph(State).add_node(my_model).add_edge("__start__", "my_model").compile()
+register_graph("chat", graph)
+
+# Run locally with {"configurable": {"thread_id": "...", "graph_id": "chat"}}
 ```
 
 ## Basic Usage

@@ -1,3 +1,4 @@
+import dataclasses
 import typing
 
 from typing_extensions import TypedDict
@@ -24,5 +25,6 @@ class QueueItem(TypedDict, typing.Generic[T]):
     task: T
 
 
-class RemoveBatch(typing.NamedTuple):
+@dataclasses.dataclass(frozen=True)
+class RemoveBatch:
     batch_id: str

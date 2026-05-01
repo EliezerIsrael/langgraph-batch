@@ -15,7 +15,7 @@ object needs to behave like a compiled graph while carrying `wait(...)`.
 The application graph calls `CompiledBridge.wait(item)`, which delegates to the
 module-level `wait`. That function:
 
-1. Reads LangGraph runtime config for the current assistant, thread, and task.
+1. Reads LangGraph runtime config for the current graph, thread, and task.
 2. Calls `interrupt(task)` with the item and origin metadata.
 3. On `GraphInterrupt`, enqueues a run on the bridge graph.
 4. Re-raises the interrupt so the caller remains suspended.
@@ -25,12 +25,25 @@ The bridge graph receives events:
 - `submit`: add a task to the queue and maybe create a provider batch.
 - `poll`: poll in-flight provider batches and maybe resume original callers.
 
+## Scheduler Boundary
+
+The core talks to `batch_bridge._scheduler.get_scheduler()` instead of the
+LangGraph Platform SDK. The default scheduler is `LocalGraphScheduler`, which
+runs registered compiled graphs in-process.
+
+Local callers must register their compiled caller graph with `register_graph`.
+Bridge graphs register themselves during construction.
+
+`wait(..., thread_id=None)` derives a bridge thread id from the bridge graph id
+and caller thread id. Passing an explicit `thread_id` opts into a shared bridge
+queue across caller threads.
+
 ## State Reducers
 
 `tasks` and `in_flight` are reducer-backed state fields. Their reducers accept
 both single values and lists because LangGraph updates can arrive in either
-shape. The string sentinel `"__clear__"` clears queued tasks after successful
-submission. Do not use that sentinel as user task data.
+shape. `CLEAR_STATE` clears queued tasks and transient poll state after
+successful submission/completion.
 
 `RemoveBatch` exists because removing one in-flight batch must be expressed as a
 reducer update, not by replacing state wholesale.
@@ -72,13 +85,11 @@ Provider-wide ingest failures should raise `BatchIngestException` from `poll`.
 The bridge catches that specific exception and resumes every origin with an
 out-of-band exception payload.
 
-## Platform Assumptions
+## Runtime Assumptions
 
-The code assumes it is running inside LangGraph platform execution where
-`get_config()[CONF]` includes assistant, thread, task, and cron metadata. Direct
-local calls to `wait` outside a LangGraph run are not a supported mode.
+The code assumes it is running inside a LangGraph execution where
+`get_config()[CONF]` includes thread and task metadata. Direct calls to `wait`
+outside a LangGraph run are not a supported mode.
 
-`USE_CRONS` is derived at import time from `LANGSMITH_LANGGRAPH_API_VARIANT`.
-Tests or callers that need local scheduling behavior must set the environment
-before importing `_base`.
-
+Local caller graph configs must include `configurable["graph_id"]` unless the
+runtime provides `assistant_id`.

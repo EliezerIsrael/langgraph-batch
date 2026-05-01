@@ -5,6 +5,7 @@ integrating with LangGraph's interrupt semantics for efficient batch handling.
 """
 
 from batch_bridge._base import Bridge, wait
+from batch_bridge._scheduler import LocalGraphScheduler, register_graph, set_scheduler
 
 
 def patch_openai(*args, **kwargs):
@@ -28,4 +29,13 @@ def OpenAIBridge(*args, **kwargs):
     return _OpenAIBridge(*args, **kwargs)
 
 
-__all__ = ["AnthropicBridge", "Bridge", "OpenAIBridge", "patch_openai", "wait"]
+__all__ = [
+    "AnthropicBridge",
+    "Bridge",
+    "LocalGraphScheduler",
+    "OpenAIBridge",
+    "patch_openai",
+    "register_graph",
+    "set_scheduler",
+    "wait",
+]
