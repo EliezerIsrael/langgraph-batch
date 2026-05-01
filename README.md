@@ -22,6 +22,12 @@ For the OpenAI adapter:
 pip install -e ".[openai]"
 ```
 
+For the Anthropic adapter:
+
+```bash
+pip install -e ".[anthropic]"
+```
+
 Since BatchBridge relies on LangGraph's durable execution and cron functionality, it must be
 run on the LangGraph platform.
 

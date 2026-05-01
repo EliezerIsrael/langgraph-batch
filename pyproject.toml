@@ -12,6 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+anthropic = ["anthropic>=0.52.0"]
 openai = ["openai>=1.61.1"]
 
 [project.packages]

@@ -14,4 +14,18 @@ def patch_openai(*args, **kwargs):
     return _patch_openai(*args, **kwargs)
 
 
-__all__ = ["Bridge", "wait", "patch_openai"]
+def AnthropicBridge(*args, **kwargs):
+    """Create a BatchBridge graph for Anthropic Message Batches."""
+    from batch_bridge._anthropic import AnthropicBridge as _AnthropicBridge
+
+    return _AnthropicBridge(*args, **kwargs)
+
+
+def OpenAIBridge(*args, **kwargs):
+    """Create a BatchBridge graph for OpenAI Batch API requests."""
+    from batch_bridge._openai import OpenAIBridge as _OpenAIBridge
+
+    return _OpenAIBridge(*args, **kwargs)
+
+
+__all__ = ["AnthropicBridge", "Bridge", "OpenAIBridge", "patch_openai", "wait"]
