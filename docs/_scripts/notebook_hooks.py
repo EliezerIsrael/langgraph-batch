@@ -3,11 +3,10 @@ import os
 import re
 from typing import Any, Dict
 
-from mkdocs.structure.files import Files, File
-from mkdocs.structure.pages import Page
-
-from notebook_convert import convert_notebook
 from generate_api_reference_links import update_markdown_with_imports
+from mkdocs.structure.files import File, Files
+from mkdocs.structure.pages import Page
+from notebook_convert import convert_notebook
 
 logger = logging.getLogger(__name__)
 logging.basicConfig()

@@ -1,4 +1,5 @@
 import asyncio
+import collections.abc
 import datetime
 import os
 import typing
@@ -23,6 +24,7 @@ if typing.TYPE_CHECKING:
 
 DEFAULT_THREAD_ID = "b0be531d-55f6-4b87-a309-23d2ed28d9da"
 USE_CRONS = os.getenv("LANGSMITH_LANGGRAPH_API_VARIANT") != "local_dev"
+BatchDecision = bool | typing.Awaitable[bool]
 
 
 _langgraph_client = get_client()
@@ -60,7 +62,9 @@ class Bridge:
         poll: typing.Callable[[U], typing.Awaitable[V]],
         *,
         should_submit: typing.Optional[
-            typing.Callable[[list[T], typing.Optional[datetime.datetime]], bool]
+            typing.Callable[
+                [list[QueueItem[T]], typing.Optional[datetime.datetime]], BatchDecision
+            ]
         ] = None,
         graph_id: str = "BatchBridge",
         __output_coercer__: typing.Callable[[U], V] | None = None,
@@ -79,7 +83,7 @@ class Bridge:
             in_flight: Annotated[list[InFlightBatch[T]], _reduce_in_flight]
 
         class State(InputSchema):
-            last_submit_time: datetime.datetime
+            last_submit_time: typing.Optional[datetime.datetime]
 
         async def route_entry(
             state: State,
@@ -147,15 +151,20 @@ class Bridge:
             }
 
         async def check_should_submit(state: State):
-            last_submit_time = state.get("last_submit_time") or datetime.datetime.now(
-                datetime.timezone.utc
-            )
+            last_submit_time = state.get("last_submit_time")
             if state.get("tasks"):
-                resp = await should_submit(state["tasks"], last_submit_time)
+                resp = await _maybe_await(
+                    should_submit(state["tasks"], last_submit_time)
+                )
                 goto = "create_batch" if resp else "__end__"
             else:
                 goto = "__end__"
-            return Command(update={"last_submit_time": last_submit_time}, goto=goto)
+            update = (
+                {"last_submit_time": last_submit_time}
+                if last_submit_time is not None
+                else {}
+            )
+            return Command(update=update, goto=goto)
 
         async def poll_batch(state: InFlightBatch) -> dict:
             try:
@@ -166,27 +175,11 @@ class Bridge:
             if poll_result is not None:
                 # Now we need to re-trigger ALL the original tasks
                 to_resume = defaultdict(dict)
-                if isinstance(poll_result, Exception):
-                    detail = (
-                        poll_result.detail
-                        if isinstance(poll_result, BatchIngestException)
-                        else str(poll_result)
-                    )
-                    response = {
-                        "__batch_bridge__": {
-                            "kind": "exception",
-                            "detail": detail,
-                        }
-                    }
-                    for origin in state["origins"]:
-                        to_resume[(origin["assistant_id"], origin["thread_id"])][
-                            origin["task_id"]
-                        ] = response
-                else:
-                    for origin, result in zip(state["origins"], poll_result):
-                        to_resume[(origin["assistant_id"], origin["thread_id"])][
-                            origin["task_id"]
-                        ] = result
+                task_results = _map_results_to_origins(state["origins"], poll_result)
+                for origin, result in task_results:
+                    to_resume[(origin["assistant_id"], origin["thread_id"])][
+                        origin["task_id"]
+                    ] = result
                 await asyncio.gather(
                     *[
                         _langgraph_client.runs.create(
@@ -195,9 +188,7 @@ class Bridge:
                             command={"resume": task_resumes},
                         )
                         for (assistant_id, thread_id), task_resumes in to_resume.items()
-                    ],
-                    # Ignore errors here - we'll just move on
-                    return_exceptions=True,
+                    ]
                 )
                 # Stop polling for this batch in particular
                 if USE_CRONS:
@@ -233,12 +224,14 @@ class Bridge:
         poll: typing.Callable[[U], typing.Awaitable[V]],
         *,
         should_submit: typing.Optional[
-            typing.Callable[[list[T], typing.Optional[datetime.datetime]], bool]
+            typing.Callable[
+                [list[QueueItem[T]], typing.Optional[datetime.datetime]], BatchDecision
+            ]
         ] = None,
         graph_id: str = "BatchBridge",
         # job_ttl: typing.Optional[datetime.timedelta] = MISSING, # type: ignore
     ) -> None:
-        """This is cool."""
+        """Bridge construction is handled by __new__."""
         ...
 
 
@@ -281,29 +274,98 @@ async def wait(
         raise
 
 
+async def _maybe_await(value: BatchDecision) -> bool:
+    if isinstance(value, collections.abc.Awaitable):
+        return await value
+    return value
+
+
+def _batch_exception(detail: str) -> dict[str, dict[str, str]]:
+    return {
+        "__batch_bridge__": {
+            "kind": "exception",
+            "detail": detail,
+        }
+    }
+
+
+def _exception_detail(error: Exception) -> str:
+    if isinstance(error, BatchIngestException):
+        return error.detail
+    return str(error)
+
+
+def _map_results_to_origins(
+    origins: typing.Sequence[dict[str, str]], poll_result: typing.Any
+) -> list[tuple[dict[str, str], typing.Any]]:
+    if isinstance(poll_result, Exception):
+        response = _batch_exception(_exception_detail(poll_result))
+        return [(origin, response) for origin in origins]
+
+    if isinstance(poll_result, collections.abc.Mapping):
+        mapped = []
+        for index, origin in enumerate(origins):
+            if str(index) in poll_result:
+                result = poll_result[str(index)]
+            elif origin["task_id"] in poll_result:
+                result = poll_result[origin["task_id"]]
+            else:
+                result = _batch_exception(
+                    f"Batch result missing output for task {origin['task_id']}"
+                )
+            mapped.append((origin, result))
+        return mapped
+
+    if isinstance(poll_result, collections.abc.Sequence) and not isinstance(
+        poll_result, str | bytes
+    ):
+        mapped = []
+        for index, origin in enumerate(origins):
+            if index < len(poll_result):
+                result = poll_result[index]
+            else:
+                result = _batch_exception(
+                    f"Batch result missing output for task {origin['task_id']}"
+                )
+            mapped.append((origin, result))
+        return mapped
+
+    response = _batch_exception(
+        f"Batch poll returned unsupported result type {type(poll_result).__name__}"
+    )
+    return [(origin, response) for origin in origins]
+
+
 def _reduce_batch(
-    existing: list[T] | None, new: T | typing.Literal["__clear__"]
+    existing: list[T] | None, new: T | list[T] | typing.Literal["__clear__"]
 ) -> list[T]:
     if new == "__clear__":
         return []
     existing = existing if existing is not None else []
+    if isinstance(new, list):
+        return [*existing, *new]
     return [*existing, new]
 
 
 def _reduce_in_flight(
-    existing: list[InFlightBatch[T]] | None, new: InFlightBatch[T] | RemoveBatch
+    existing: list[InFlightBatch[T]] | None,
+    new: InFlightBatch[T] | list[InFlightBatch[T]] | RemoveBatch,
 ) -> list[InFlightBatch[T]]:
+    existing = existing if existing is not None else []
     if isinstance(new, RemoveBatch):
         return [batch for batch in existing if batch["batch_id"] != new.batch_id]
     if isinstance(new, dict) and "batch_id" in new:
         new = [new]
-    existing = existing if existing is not None else []
     return [*existing, *new]
 
 
-async def _submit_after_minute(tasks: list, last_submit: datetime.datetime) -> bool:
+async def _submit_after_minute(
+    tasks: list, last_submit: typing.Optional[datetime.datetime]
+) -> bool:
     if not tasks:
         return False
+    if last_submit is None:
+        return True
     # Main goal here is to avoid getting rate limited
     return (
         datetime.datetime.now(datetime.timezone.utc) - last_submit

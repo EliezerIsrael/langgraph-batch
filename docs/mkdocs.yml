@@ -1,7 +1,7 @@
-site_name: "LangMem"
-site_description: Build language agents as graphs
-site_url: https://langchain-ai.github.io/langmem/
-repo_url: https://github.com/langchain-ai/langmem
+site_name: "BatchBridge"
+site_description: Batch API bridge utilities for LangGraph applications
+site_url: https://langchain-ai.github.io/batch-bridge/
+repo_url: https://github.com/langchain-ai/batch-bridge
 edit_uri: edit/main/docs/docs/
 theme:
   name: material
@@ -127,7 +127,7 @@ markdown_extensions:
       normalize_issue_symbols: true
       repo_url_shorthand: true
       user: langchain-ai
-      repo: langmem
+      repo: batch-bridge
   - pymdownx.mark
   - pymdownx.smartsymbols
   - pymdownx.snippets:
@@ -151,7 +151,7 @@ hooks:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/langchain-ai/langmem
+      link: https://github.com/langchain-ai/batch-bridge
     - icon: fontawesome/brands/twitter
       link: https://twitter.com/LangChainAI
   analytics:

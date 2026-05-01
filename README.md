@@ -16,6 +16,12 @@ We aim to give you significant cost savings with minimal code complexity.
 pip install -e .
 ```
 
+For the OpenAI adapter:
+
+```bash
+pip install -e ".[openai]"
+```
+
 Since BatchBridge relies on LangGraph's durable execution and cron functionality, it must be
 run on the LangGraph platform.
 
@@ -60,29 +66,26 @@ a submit() function and a poll() function.
 Here's a simple example of how to use BatchBridge:
 
 ```python
-from datetime import datetime, timedelta
-from batch_bridge import Batcher
+from batch_bridge import Bridge
 
 # Define functions for batch processing
-def submit_batch(items):
+async def submit_batch(items):
     """Submit a batch of items for processing."""
     # In a real implementation, this would submit to an external API
     # and return a batch ID
     print(f"Submitting batch of {len(items)} items")
     return "batch_123"
 
-def poll_batch(batch_id):
+async def poll_batch(batch_id):
     """Poll for the results of a batch."""
     # In a real implementation, this would check the status of the batch
     # and return results when available
-    import time
-    time.sleep(2)  # Simulate processing time
     return [f"Processed: {item}" for item in ["item1", "item2"]]
 
-# Create a batcher with default flush criteria
-batcher = Batcher(
-    submit_func=submit_batch,
-    poll_func=poll_batch,
+# Create a bridge with default flush criteria
+bridge = Bridge(
+    submit=submit_batch,
+    poll=poll_batch,
 )
 ```
 

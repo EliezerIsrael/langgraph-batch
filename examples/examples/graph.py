@@ -1,7 +1,8 @@
-from examples.batch_bridge import patch_openai
-from openai import AsyncOpenAI
 from langgraph.graph import StateGraph
+from openai import AsyncOpenAI
 from typing_extensions import Annotated, TypedDict
+
+from batch_bridge import patch_openai
 
 # This MUST be defined at the global level if you want
 # it to still work through server revisions / restarts / etc.

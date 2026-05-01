@@ -1,14 +1,18 @@
 [project]
 name = "batch-bridge"
 version = "0.0.1-rc0"
-description = "Prebuilt utilities for memory management and retrieval."
+description = "Batch API bridge utilities for LangGraph applications."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
 dependencies = [
     "langgraph>=0.2.66",
     "langgraph-api>=0.0.33",
+    "langgraph-sdk>=0.1.51",
 ]
+
+[project.optional-dependencies]
+openai = ["openai>=1.61.1"]
 
 [project.packages]
 find = { where = ["src"] }

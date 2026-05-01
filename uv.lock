@@ -56,11 +56,17 @@ wheels = [
 
 [[package]]
 name = "batch-bridge"
-version = "0.0.1"
+version = "0.0.1rc0"
 source = { editable = "." }
 dependencies = [
     { name = "langgraph" },
     { name = "langgraph-api" },
+    { name = "langgraph-sdk" },
+]
+
+[package.optional-dependencies]
+openai = [
+    { name = "openai" },
 ]
 
 [package.dev-dependencies]
@@ -93,7 +99,10 @@ docs = [
 requires-dist = [
     { name = "langgraph", specifier = ">=0.2.66" },
     { name = "langgraph-api", specifier = ">=0.0.33" },
+    { name = "langgraph-sdk", specifier = ">=0.1.51" },
+    { name = "openai", marker = "extra == 'openai'", specifier = ">=1.61.1" },
 ]
+provides-extras = ["openai"]
 
 [package.metadata.requires-dev]
 dev = [
