@@ -8,3 +8,6 @@ same bridge behavior after restarts.
 The graph is intentionally minimal. It is not a validation surface for
 production auth, model configuration, or prompt formatting.
 
+It now uses a checkpointer and registers the caller graph because local
+BatchBridge execution depends on LangGraph interrupts and explicit graph
+registration.

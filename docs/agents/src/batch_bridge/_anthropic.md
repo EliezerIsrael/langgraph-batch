@@ -38,3 +38,6 @@ The `MessageInputs` TypedDict is intentionally narrower than the full Anthropic
 Messages surface. Add fields as needed, but prefer preserving passthrough
 semantics rather than interpreting request content in this adapter.
 
+`AnthropicBridge` forwards `poll_interval_seconds` and `should_submit` to the
+core `Bridge`. Shared queue behavior is selected at call sites via
+`anthropic_bridge.wait(..., thread_id=...)`.

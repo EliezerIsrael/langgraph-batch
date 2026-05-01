@@ -2,12 +2,17 @@ import asyncio
 
 import pytest
 
-from batch_bridge._anthropic import AnthropicHandler
+from batch_bridge._anthropic import AnthropicBridge, AnthropicHandler
 from batch_bridge._openai import OpenAIHandler
 from tests.fake_platform_clients import (
     FakeAnthropicPlatformClient,
     FakeOpenAIPlatformClient,
 )
+
+
+def test_anthropic_bridge_exposes_runtime_options() -> None:
+    assert "poll_interval_seconds" in AnthropicBridge.__kwdefaults__
+    assert "should_submit" in AnthropicBridge.__kwdefaults__
 
 
 @pytest.mark.anyio

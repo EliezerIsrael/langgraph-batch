@@ -5,7 +5,11 @@ The core no longer imports `langgraph_sdk` or `langgraph_api`.
 
 ## LocalGraphScheduler
 
-`LocalGraphScheduler` runs compiled LangGraph graphs in-process. It owns:
+`LocalGraphScheduler` runs compiled LangGraph graphs in-process. It is not a
+durable scheduler; it loses scheduled poll tasks when the process exits. Treat
+it as the local/test runtime.
+
+It owns:
 
 - a graph registry keyed by graph id;
 - background poll tasks;
@@ -40,3 +44,12 @@ to finish.
 Use `set_scheduler(...)` to install another implementation. A custom scheduler
 must provide `submit`, `schedule_poll`, and `resume` async methods with the same
 keyword arguments.
+
+For production batch APIs, the replacement scheduler must persist delayed poll
+jobs. The bridge graph checkpoint stores in-flight provider batch payloads and
+origin metadata; the scheduler only needs to persist enough to wake the bridge
+graph later: bridge `graph_id`, bridge `thread_id`, poll input, and next run
+time.
+
+Do not document `LocalGraphScheduler` as production-safe unless it gains durable
+storage and restart recovery.

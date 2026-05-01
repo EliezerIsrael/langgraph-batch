@@ -61,13 +61,8 @@ plugins:
       custom_templates: templates
       handlers:
         python:
-          import:
-            - https://docs.python.org/3/objects.inv
-            - https://python.langchain.com/api_reference/objects.inv
           options:
-            preload_modules: 
-              - langchain
-              - langchain_core
+            preload_modules:
               - langgraph
             members_order: source
             allow_inspection: true
@@ -76,8 +71,7 @@ plugins:
             show_source: false
             summary: true
             inherited_members: false
-            selection:
-              docstring_style: google
+            docstring_style: google
             docstring_section_style: list
             show_root_toc_entry: false
             show_signature: true
@@ -87,12 +81,14 @@ plugins:
             show_symbol_type_heading: true
             show_symbol_type_toc: true
             signature_crossrefs: true
-            options:
-              filters:
-                - "!^_"
+            filters:
+              - "!^_"
 
 nav:
   - Introduction: index.md
+  - Getting Started: getting-started.md
+  - Examples: examples.md
+  - Reference: reference/index.md
 
 markdown_extensions:
   - abbr

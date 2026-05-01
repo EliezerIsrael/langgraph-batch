@@ -2,7 +2,7 @@ import types
 
 import pytest
 
-from batch_bridge._openai import OpenAIHandler
+from batch_bridge._openai import OpenAIBridge, OpenAIHandler, patch_openai
 from batch_bridge.errors import BatchIngestException
 
 
@@ -31,6 +31,14 @@ def _handler(batch_obj: object, content: bytes = b"") -> OpenAIHandler:
         files=FakeFiles(content),
     )
     return handler
+
+
+def test_openai_public_helpers_expose_runtime_options() -> None:
+    assert "thread_id" in patch_openai.__kwdefaults__
+    assert "poll_interval_seconds" in patch_openai.__kwdefaults__
+    assert "should_submit" in patch_openai.__kwdefaults__
+    assert "poll_interval_seconds" in OpenAIBridge.__kwdefaults__
+    assert "should_submit" in OpenAIBridge.__kwdefaults__
 
 
 @pytest.mark.anyio

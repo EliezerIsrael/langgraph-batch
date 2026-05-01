@@ -1,12 +1,17 @@
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph
 from openai import AsyncOpenAI
 from typing_extensions import Annotated, TypedDict
 
-from batch_bridge import patch_openai
+from batch_bridge import patch_openai, register_graph
 
 # This MUST be defined at the global level if you want
 # it to still work through server revisions / restarts / etc.
-client = patch_openai(AsyncOpenAI())
+client = patch_openai(
+    AsyncOpenAI(),
+    graph_id="openai-batch-bridge",
+    thread_id="shared-openai-batch-queue",
+)
 
 
 class State(TypedDict):
@@ -20,4 +25,10 @@ async def my_model(state: State):
     return {"messages": [result]}
 
 
-graph = StateGraph(State).add_node(my_model).add_edge("__start__", "my_model").compile()
+graph = (
+    StateGraph(State)
+    .add_node(my_model)
+    .add_edge("__start__", "my_model")
+    .compile(checkpointer=InMemorySaver())
+)
+register_graph("openai-example", graph)

@@ -7,7 +7,7 @@ import typing
 
 from typing_extensions import TypedDict
 
-from batch_bridge._base import Bridge, CompiledBridge
+from batch_bridge._base import BatchDecision, Bridge, CompiledBridge
 from batch_bridge.errors import BatchIngestException
 
 if typing.TYPE_CHECKING:
@@ -68,13 +68,27 @@ class Task(TypedDict, total=False):
     body: CompletionInputs
 
 
-def patch_openai(client: typing.Optional["AsyncOpenAI"] = None) -> AsyncOpenAI:
+def patch_openai(
+    client: typing.Optional["AsyncOpenAI"] = None,
+    *,
+    graph_id: str = "BatchBridge",
+    thread_id: str | None = None,
+    poll_interval_seconds: float = 30,
+    should_submit: typing.Optional[
+        typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
+    ] = None,
+) -> AsyncOpenAI:
     from openai import AsyncOpenAI
     from openai._types import NotGiven
 
     if client is None:
         client = AsyncOpenAI()
-    bridge = OpenAIBridge(client)
+    bridge = OpenAIBridge(
+        client,
+        graph_id=graph_id,
+        poll_interval_seconds=poll_interval_seconds,
+        should_submit=should_submit,
+    )
 
     @functools.wraps(client.chat.completions.create)
     async def async_openai_completions(
@@ -82,7 +96,7 @@ def patch_openai(client: typing.Optional["AsyncOpenAI"] = None) -> AsyncOpenAI:
         **kwargs: typing.Any,
     ) -> typing.Any:
         to_send = {k: v for k, v in kwargs.items() if not isinstance(v, NotGiven)}
-        return await bridge.wait(CompletionInputs(**to_send))
+        return await bridge.wait(CompletionInputs(**to_send), thread_id=thread_id)
 
     client.chat.completions.create = async_openai_completions
 
@@ -93,6 +107,10 @@ def OpenAIBridge(
     client: typing.Optional["AsyncOpenAI"] = None,
     *,
     graph_id: str = "BatchBridge",
+    poll_interval_seconds: float = 30,
+    should_submit: typing.Optional[
+        typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
+    ] = None,
 ) -> CompiledBridge[CompletionInputs, CompletionOutputs]:
     handler = OpenAIHandler(client)
     return Bridge(
@@ -100,6 +118,8 @@ def OpenAIBridge(
         handler.poll,
         graph_id=graph_id,
         __output_coercer__=handler.coerce_response,
+        poll_interval_seconds=poll_interval_seconds,
+        should_submit=should_submit,
     )
 
 

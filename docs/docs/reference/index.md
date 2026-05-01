@@ -5,10 +5,23 @@ description: API reference for BatchBridge
 
 # API Reference
 
-Welcome to the BatchBridge API reference! The documentation is organized into three main sections:
+## Public API
 
-## [BatchBridge](index.md)
+::: batch_bridge
+    options:
+      members:
+        - Bridge
+        - OpenAIBridge
+        - AnthropicBridge
+        - patch_openai
+        - LocalGraphScheduler
+        - register_graph
+        - set_scheduler
+        - wait
 
-Core batch processing utilities:
+## Errors
 
-- [`Bridge`](index.md#batch_bridge.Bridge) - Stateless batch processing
+::: batch_bridge.errors
+    options:
+      members:
+        - BatchIngestException

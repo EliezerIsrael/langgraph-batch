@@ -5,7 +5,7 @@ import typing
 
 from typing_extensions import TypedDict
 
-from batch_bridge._base import Bridge, CompiledBridge
+from batch_bridge._base import BatchDecision, Bridge, CompiledBridge
 
 if typing.TYPE_CHECKING:
     from anthropic import AsyncAnthropic
@@ -37,6 +37,10 @@ def AnthropicBridge(
     client: typing.Optional["AsyncAnthropic"] = None,
     *,
     graph_id: str = "BatchBridge",
+    poll_interval_seconds: float = 30,
+    should_submit: typing.Optional[
+        typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
+    ] = None,
 ) -> CompiledBridge[MessageInputs, MessageOutputs]:
     handler = AnthropicHandler(client)
     return Bridge(
@@ -44,6 +48,8 @@ def AnthropicBridge(
         handler.poll,
         graph_id=graph_id,
         __output_coercer__=handler.coerce_response,
+        poll_interval_seconds=poll_interval_seconds,
+        should_submit=should_submit,
     )
 
 
