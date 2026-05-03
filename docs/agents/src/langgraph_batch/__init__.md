@@ -1,9 +1,9 @@
-# `src/batch_bridge/__init__.py`
+# `src/langgraph_batch/__init__.py`
 
 The package root intentionally exposes convenience wrappers while preserving
 optional dependency boundaries.
 
-Keep provider imports lazy. `import batch_bridge` must not require `openai` or
+Keep provider imports lazy. `import langgraph_batch` must not require `openai` or
 `anthropic`. `PostgresScheduler` must also keep `psycopg` optional. Import
 optional-runtime modules inside wrapper functions only.
 
@@ -16,7 +16,7 @@ Public exports currently include:
 - `AnthropicBridge`
 - `LocalGraphScheduler`
 - `PostgresScheduler`
-- `DurableBatchBridgeScheduler`
+- `DurableLangGraphBatchScheduler`
 - `register_graph`
 - `set_scheduler`
 

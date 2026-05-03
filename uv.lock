@@ -4,8 +4,8 @@ requires-python = ">=3.11"
 
 [manifest]
 members = [
-    "batch-bridge",
     "examples",
+    "langgraph-batch",
 ]
 
 [[package]]
@@ -78,88 +78,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/36/da/87912ddec6e06feffbaa3d7aa18fc6352bee2e8f1fee185d7d1690f8f4e8/backrefs-7.0-py312-none-any.whl", hash = "sha256:ca42ce6a49ace3d75684dfa9937f3373902a63284ecb385ce36d15e5dcb41c12", size = 398537 },
     { url = "https://files.pythonhosted.org/packages/00/bb/90ba423612b6aa0adccc6b1874bcd4a9b44b660c0c16f346611e00f64ac3/backrefs-7.0-py313-none-any.whl", hash = "sha256:f2c52955d631b9e1ac4cd56209f0a3a946d592b98e7790e77699339ae01c102a", size = 400491 },
     { url = "https://files.pythonhosted.org/packages/3e/5c/fb93d3092640a24dfb7bd7727a24016d7c01774ca013e60efd3f683c8002/backrefs-7.0-py314-none-any.whl", hash = "sha256:a6448b28180e3ca01134c9cf09dcebafad8531072e09903c5451748a05f24bc9", size = 412349 },
-]
-
-[[package]]
-name = "batch-bridge"
-version = "0.0.1rc0"
-source = { editable = "." }
-dependencies = [
-    { name = "langgraph" },
-]
-
-[package.optional-dependencies]
-anthropic = [
-    { name = "anthropic" },
-]
-openai = [
-    { name = "openai" },
-]
-postgres = [
-    { name = "langgraph-checkpoint-postgres" },
-    { name = "psycopg", extra = ["binary"] },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "anyio" },
-    { name = "langgraph-cli", extra = ["inmem"] },
-    { name = "pytest" },
-    { name = "pytest-watch" },
-    { name = "pytest-xdist" },
-]
-docs = [
-    { name = "markdown-callouts" },
-    { name = "markdown-include" },
-    { name = "mkdocs" },
-    { name = "mkdocs-autorefs" },
-    { name = "mkdocs-exclude" },
-    { name = "mkdocs-git-committers-plugin-2" },
-    { name = "mkdocs-material" },
-    { name = "mkdocs-minify-plugin" },
-    { name = "mkdocs-redirects" },
-    { name = "mkdocs-rss-plugin" },
-    { name = "mkdocstrings" },
-    { name = "mkdocstrings-python" },
-    { name = "nbconvert" },
-    { name = "nbformat" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anthropic", marker = "extra == 'anthropic'", specifier = ">=0.52.0" },
-    { name = "langgraph", specifier = ">=1.0.0" },
-    { name = "langgraph-checkpoint-postgres", marker = "extra == 'postgres'", specifier = ">=3.0.0" },
-    { name = "openai", marker = "extra == 'openai'", specifier = ">=1.61.1" },
-    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2" },
-]
-provides-extras = ["anthropic", "openai", "postgres"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "anyio", specifier = ">=4.8.0" },
-    { name = "langgraph-cli", extras = ["inmem"], specifier = ">=0.4.8" },
-    { name = "pytest", specifier = ">=8.3.4" },
-    { name = "pytest-watch", specifier = ">=4.2.0" },
-    { name = "pytest-xdist", specifier = ">=3.6.1" },
-]
-docs = [
-    { name = "markdown-callouts", specifier = ">=0.4.0" },
-    { name = "markdown-include", specifier = ">=0.8.1" },
-    { name = "mkdocs", specifier = ">=1.6.1" },
-    { name = "mkdocs-autorefs", specifier = ">=1.3.0" },
-    { name = "mkdocs-exclude", specifier = ">=1.0.2" },
-    { name = "mkdocs-git-committers-plugin-2", specifier = ">=2.5.0" },
-    { name = "mkdocs-material", specifier = ">=9.6.1" },
-    { name = "mkdocs-minify-plugin", specifier = ">=0.8.0" },
-    { name = "mkdocs-redirects", specifier = ">=1.2.2" },
-    { name = "mkdocs-rss-plugin", specifier = ">=1.17.1" },
-    { name = "mkdocstrings", specifier = ">=0.27.0" },
-    { name = "mkdocstrings-python", specifier = ">=1.13.0" },
-    { name = "nbconvert", specifier = ">=7.16.6" },
-    { name = "nbformat", specifier = ">=5.10.4" },
-    { name = "ruff", specifier = ">=0.9.4" },
 ]
 
 [[package]]
@@ -518,6 +436,7 @@ version = "0.1.0"
 source = { virtual = "examples" }
 dependencies = [
     { name = "langgraph" },
+    { name = "langgraph-batch" },
     { name = "openai" },
 ]
 
@@ -528,12 +447,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "langgraph", specifier = ">=0.2.70" },
+    { name = "langgraph", specifier = ">=1.0.0" },
+    { name = "langgraph-batch", editable = "." },
     { name = "openai", specifier = ">=1.61.1" },
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "langgraph-cli", extras = ["inmem"], specifier = ">=0.1.71" }]
+dev = [{ name = "langgraph-cli", extras = ["inmem"], specifier = ">=0.4.8" }]
 
 [[package]]
 name = "execnet"
@@ -1160,6 +1080,88 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a4/6a/efe890aaa38b4f714921c920b3c3e70845c9f1366a7963300475d7356cee/langgraph_api-0.8.5.tar.gz", hash = "sha256:5b71770cf9d3b1dc544a4f21130b4285c64ded22c92b8673fd36bd41befe1a76", size = 636152 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a7/00/e82d4d518d473c503deabbdeb11bc66459e033607dccd100e88edac0447c/langgraph_api-0.8.5-py3-none-any.whl", hash = "sha256:d93f4f929ee240ce362f0feb3f82dfab27f9b44ae06170f86c1a614d4c3add42", size = 513458 },
+]
+
+[[package]]
+name = "langgraph-batch"
+version = "0.0.1rc0"
+source = { editable = "." }
+dependencies = [
+    { name = "langgraph" },
+]
+
+[package.optional-dependencies]
+anthropic = [
+    { name = "anthropic" },
+]
+openai = [
+    { name = "openai" },
+]
+postgres = [
+    { name = "langgraph-checkpoint-postgres" },
+    { name = "psycopg", extra = ["binary"] },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "anyio" },
+    { name = "langgraph-cli", extra = ["inmem"] },
+    { name = "pytest" },
+    { name = "pytest-watch" },
+    { name = "pytest-xdist" },
+]
+docs = [
+    { name = "markdown-callouts" },
+    { name = "markdown-include" },
+    { name = "mkdocs" },
+    { name = "mkdocs-autorefs" },
+    { name = "mkdocs-exclude" },
+    { name = "mkdocs-git-committers-plugin-2" },
+    { name = "mkdocs-material" },
+    { name = "mkdocs-minify-plugin" },
+    { name = "mkdocs-redirects" },
+    { name = "mkdocs-rss-plugin" },
+    { name = "mkdocstrings" },
+    { name = "mkdocstrings-python" },
+    { name = "nbconvert" },
+    { name = "nbformat" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anthropic", marker = "extra == 'anthropic'", specifier = ">=0.52.0" },
+    { name = "langgraph", specifier = ">=1.0.0" },
+    { name = "langgraph-checkpoint-postgres", marker = "extra == 'postgres'", specifier = ">=3.0.0" },
+    { name = "openai", marker = "extra == 'openai'", specifier = ">=1.61.1" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2" },
+]
+provides-extras = ["anthropic", "openai", "postgres"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "anyio", specifier = ">=4.8.0" },
+    { name = "langgraph-cli", extras = ["inmem"], specifier = ">=0.4.8" },
+    { name = "pytest", specifier = ">=8.3.4" },
+    { name = "pytest-watch", specifier = ">=4.2.0" },
+    { name = "pytest-xdist", specifier = ">=3.6.1" },
+]
+docs = [
+    { name = "markdown-callouts", specifier = ">=0.4.0" },
+    { name = "markdown-include", specifier = ">=0.8.1" },
+    { name = "mkdocs", specifier = ">=1.6.1" },
+    { name = "mkdocs-autorefs", specifier = ">=1.3.0" },
+    { name = "mkdocs-exclude", specifier = ">=1.0.2" },
+    { name = "mkdocs-git-committers-plugin-2", specifier = ">=2.5.0" },
+    { name = "mkdocs-material", specifier = ">=9.6.1" },
+    { name = "mkdocs-minify-plugin", specifier = ">=0.8.0" },
+    { name = "mkdocs-redirects", specifier = ">=1.2.2" },
+    { name = "mkdocs-rss-plugin", specifier = ">=1.17.1" },
+    { name = "mkdocstrings", specifier = ">=0.27.0" },
+    { name = "mkdocstrings-python", specifier = ">=1.13.0" },
+    { name = "nbconvert", specifier = ">=7.16.6" },
+    { name = "nbformat", specifier = ">=5.10.4" },
+    { name = "ruff", specifier = ">=0.9.4" },
 ]
 
 [[package]]

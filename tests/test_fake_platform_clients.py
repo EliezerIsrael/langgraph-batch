@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from batch_bridge._anthropic import AnthropicBridge, AnthropicHandler
-from batch_bridge._openai import OpenAIHandler
+from langgraph_batch._anthropic import AnthropicBridge, AnthropicHandler
+from langgraph_batch._openai import OpenAIHandler
 from tests.fake_platform_clients import (
     FakeAnthropicPlatformClient,
     FakeOpenAIPlatformClient,
@@ -105,7 +105,7 @@ async def test_fake_openai_batch_surfaces_per_request_errors() -> None:
     await asyncio.sleep(0.02)
 
     assert (await handler.poll(batch_id))["1"] == {
-        "__batch_bridge__": {
+        "__langgraph_batch__": {
             "kind": "exception",
             "detail": '{"code": "request_timeout", "message": "request 1 timed out"}',
         }
@@ -196,7 +196,7 @@ async def test_fake_anthropic_batch_surfaces_per_request_errors() -> None:
 
     assert await handler.poll(batch_id) == {
         "0": {
-            "__batch_bridge__": {
+            "__langgraph_batch__": {
                 "kind": "exception",
                 "detail": (
                     '{"type": "errored", "error": {"type": "invalid_request_error", '

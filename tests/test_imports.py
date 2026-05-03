@@ -1,10 +1,10 @@
 def test_package_imports_without_openai_dependency() -> None:
-    import batch_bridge
+    import langgraph_batch
 
-    assert batch_bridge.__all__ == [
+    assert langgraph_batch.__all__ == [
         "AnthropicBridge",
         "Bridge",
-        "DurableBatchBridgeScheduler",
+        "DurableLangGraphBatchScheduler",
         "LocalGraphScheduler",
         "OpenAIBridge",
         "PostgresScheduler",

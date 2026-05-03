@@ -15,7 +15,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import StateGraph
 from typing_extensions import TypedDict
 
-from batch_bridge import Bridge, PostgresScheduler, register_graph, set_scheduler
+from langgraph_batch import Bridge, PostgresScheduler, register_graph, set_scheduler
 
 POSTGRES_DSN = os.getenv(
     "BATCH_BRIDGE_POSTGRES_DSN", "postgresql://localhost:5432/postgres"
@@ -60,7 +60,7 @@ class RecordingProvider:
 @pytest.fixture
 async def postgres_table() -> str:
     pytest.importorskip("psycopg")
-    table_name = f"batch_bridge_test_{uuid.uuid4().hex}"
+    table_name = f"langgraph_batch_test_{uuid.uuid4().hex}"
     scheduler = PostgresScheduler(POSTGRES_DSN, table_name=table_name)
     try:
         await scheduler.setup()

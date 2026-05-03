@@ -7,8 +7,8 @@ from collections import defaultdict
 from langgraph.types import Command
 
 
-class BatchBridgeScheduler(typing.Protocol):
-    """Runtime boundary used by BatchBridge graphs."""
+class LangGraphBatchScheduler(typing.Protocol):
+    """Runtime boundary used by LangGraph Batch graphs."""
 
     async def submit(
         self,
@@ -36,7 +36,7 @@ class BatchBridgeScheduler(typing.Protocol):
     ) -> None: ...
 
 
-class DurableBatchBridgeScheduler(BatchBridgeScheduler, typing.Protocol):
+class DurableLangGraphBatchScheduler(LangGraphBatchScheduler, typing.Protocol):
     """Scheduler contract for restart-safe batch polling."""
 
     async def setup(self) -> None: ...
@@ -164,14 +164,14 @@ class LocalGraphScheduler:
             raise ValueError(f"Graph {graph_id!r} is not registered") from exc
 
 
-_scheduler: BatchBridgeScheduler = LocalGraphScheduler()
+_scheduler: LangGraphBatchScheduler = LocalGraphScheduler()
 
 
-def get_scheduler() -> BatchBridgeScheduler:
+def get_scheduler() -> LangGraphBatchScheduler:
     return _scheduler
 
 
-def set_scheduler(scheduler: BatchBridgeScheduler) -> None:
+def set_scheduler(scheduler: LangGraphBatchScheduler) -> None:
     global _scheduler
     _scheduler = scheduler
 

@@ -1,4 +1,4 @@
-# BatchBridge Examples
+# LangGraph Batch Examples
 
 ## Local LangGraph Example
 

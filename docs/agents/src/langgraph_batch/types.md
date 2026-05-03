@@ -1,6 +1,6 @@
-# `src/batch_bridge/types.py`
+# `src/langgraph_batch/types.py`
 
-These types describe BatchBridge's internal coordination payloads. They are
+These types describe LangGraph Batch's internal coordination payloads. They are
 small, but they are part of the runtime contract between the suspended caller
 graph and the bridge graph.
 
@@ -25,7 +25,7 @@ receive queue items, not raw tasks.
 `InFlightBatch` stores the provider `batch_payload` plus the list of origins
 that must be resumed when that provider batch completes.
 
-The `batch_id` here is BatchBridge's own UUID for reducer removal. It is not
+The `batch_id` here is LangGraph Batch's own UUID for reducer removal. It is not
 necessarily the provider batch id. The provider id usually lives inside
 `batch_payload`.
 

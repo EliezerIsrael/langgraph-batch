@@ -1,13 +1,13 @@
 ---
 title: Reference
-description: API reference for BatchBridge
+description: API reference for LangGraph Batch
 ---
 
 # API Reference
 
 ## Public API
 
-::: batch_bridge
+::: langgraph_batch
     options:
       members:
         - Bridge
@@ -16,14 +16,14 @@ description: API reference for BatchBridge
         - patch_openai
         - LocalGraphScheduler
         - PostgresScheduler
-        - DurableBatchBridgeScheduler
+        - DurableLangGraphBatchScheduler
         - register_graph
         - set_scheduler
         - wait
 
 ## Errors
 
-::: batch_bridge.errors
+::: langgraph_batch.errors
     options:
       members:
         - BatchIngestException

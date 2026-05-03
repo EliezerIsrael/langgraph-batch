@@ -24,7 +24,7 @@ Use `patch_openai(...)` when you want existing
 ```python
 client = patch_openai(
     AsyncOpenAI(),
-    graph_id="openai-batch-bridge",
+    graph_id="openai-langgraph-batch",
     thread_id="shared-openai-batch-queue",
     poll_interval_seconds=30,
 )
@@ -40,7 +40,7 @@ Use `AnthropicBridge(...)` directly:
 ```python
 anthropic_bridge = AnthropicBridge(
     AsyncAnthropic(),
-    graph_id="anthropic-batch-bridge",
+    graph_id="anthropic-langgraph-batch",
 )
 
 message = await anthropic_bridge.wait(
@@ -70,7 +70,7 @@ For provider batches that may run for hours, treat polling as a durable job:
 
 ```python
 await jobs.insert(
-    graph_id="openai-batch-bridge",
+    graph_id="openai-langgraph-batch",
     thread_id="shared-openai-batch-queue",
     input={"event": "poll"},
     run_at=now() + poll_interval_seconds,

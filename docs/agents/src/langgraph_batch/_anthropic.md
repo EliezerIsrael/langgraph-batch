@@ -1,8 +1,8 @@
-# `src/batch_bridge/_anthropic.py`
+# `src/langgraph_batch/_anthropic.py`
 
 This adapter maps Anthropic Messages requests onto Anthropic Message Batches.
 `anthropic` is an optional dependency; keep imports lazy enough that
-`import batch_bridge` works without it.
+`import langgraph_batch` works without it.
 
 ## Submit Behavior
 
@@ -12,7 +12,7 @@ This adapter maps Anthropic Messages requests onto Anthropic Message Batches.
 - `custom_id`: the zero-based index as a string.
 - `params`: the original Messages API payload.
 
-The adapter intentionally returns only the provider batch id. BatchBridge stores
+The adapter intentionally returns only the provider batch id. LangGraph Batch stores
 origin metadata separately in its own in-flight state.
 
 ## Poll Behavior
@@ -26,7 +26,7 @@ an iterable because SDK/test double result shapes may differ.
 
 Results are returned as a dict keyed by `custom_id`. `result.type ==
 "succeeded"` maps to the `message` payload. Every other result type is converted
-into a BatchBridge out-of-band exception payload.
+into a LangGraph Batch out-of-band exception payload.
 
 ## Known Limits
 

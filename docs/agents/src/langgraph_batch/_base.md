@@ -1,4 +1,4 @@
-# `src/batch_bridge/_base.py`
+# `src/langgraph_batch/_base.py`
 
 This is the runtime core. Provider adapters should stay thin and adapt external
 batch APIs into the two-function contract here:
@@ -27,7 +27,7 @@ The bridge graph receives events:
 
 ## Scheduler Boundary
 
-The core talks to `batch_bridge._scheduler.get_scheduler()` instead of the
+The core talks to `langgraph_batch._scheduler.get_scheduler()` instead of the
 LangGraph Platform SDK. The default scheduler is `LocalGraphScheduler`, which
 runs registered compiled graphs in-process.
 

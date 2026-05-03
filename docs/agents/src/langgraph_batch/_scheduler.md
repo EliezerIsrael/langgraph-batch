@@ -1,6 +1,6 @@
-# `src/batch_bridge/_scheduler.py`
+# `src/langgraph_batch/_scheduler.py`
 
-This module is the runtime boundary between BatchBridge and graph execution.
+This module is the runtime boundary between LangGraph Batch and graph execution.
 The core no longer imports `langgraph_sdk` or `langgraph_api`.
 
 ## LocalGraphScheduler
@@ -51,7 +51,7 @@ origin metadata; the scheduler only needs to persist enough to wake the bridge
 graph later: bridge `graph_id`, bridge `thread_id`, poll input, and next run
 time.
 
-`DurableBatchBridgeScheduler` names that extended production contract:
+`DurableLangGraphBatchScheduler` names that extended production contract:
 `setup`, `run_due_jobs`, and `run_until_idle` in addition to the base scheduler
 methods.
 

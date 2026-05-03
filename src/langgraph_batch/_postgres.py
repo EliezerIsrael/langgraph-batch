@@ -10,13 +10,13 @@ from collections import defaultdict
 
 from langgraph.types import Command
 
-from batch_bridge._scheduler import _coerce_resume, _config, _has_interrupts_on_next
+from langgraph_batch._scheduler import _coerce_resume, _config, _has_interrupts_on_next
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 class PostgresScheduler:
-    """Durable BatchBridge scheduler backed by PostgreSQL.
+    """Durable LangGraph Batch scheduler backed by PostgreSQL.
 
     The scheduler persists delayed poll jobs in PostgreSQL and uses advisory
     locks to serialize graph execution by ``(graph_id, thread_id)`` across
@@ -27,7 +27,7 @@ class PostgresScheduler:
         self,
         dsn: str,
         *,
-        table_name: str = "batch_bridge_scheduler_jobs",
+        table_name: str = "langgraph_batch_scheduler_jobs",
         worker_id: str | None = None,
         retry_backoff_seconds: float = 60,
         job_lock_timeout_seconds: float = 300,
@@ -35,7 +35,7 @@ class PostgresScheduler:
         _validate_identifier(table_name)
         self.dsn = dsn
         self.table_name = table_name
-        self.worker_id = worker_id or f"batch-bridge-{uuid.uuid4()}"
+        self.worker_id = worker_id or f"langgraph-batch-{uuid.uuid4()}"
         self.retry_backoff_seconds = retry_backoff_seconds
         self.job_lock_timeout_seconds = job_lock_timeout_seconds
         self._graphs: dict[str, typing.Any] = {}
@@ -344,7 +344,7 @@ def _psycopg() -> typing.Any:
     except ModuleNotFoundError as exc:
         raise ModuleNotFoundError(
             "PostgresScheduler requires the postgres extra: "
-            "pip install 'batch-bridge[postgres]'"
+            "pip install 'langgraph-batch[postgres]'"
         ) from exc
     return psycopg
 
@@ -355,7 +355,7 @@ def _dict_row() -> typing.Any:
     except ModuleNotFoundError as exc:
         raise ModuleNotFoundError(
             "PostgresScheduler requires the postgres extra: "
-            "pip install 'batch-bridge[postgres]'"
+            "pip install 'langgraph-batch[postgres]'"
         ) from exc
     return dict_row
 
@@ -366,6 +366,6 @@ def _jsonb_adapter() -> typing.Any:
     except ModuleNotFoundError as exc:
         raise ModuleNotFoundError(
             "PostgresScheduler requires the postgres extra: "
-            "pip install 'batch-bridge[postgres]'"
+            "pip install 'langgraph-batch[postgres]'"
         ) from exc
     return Jsonb

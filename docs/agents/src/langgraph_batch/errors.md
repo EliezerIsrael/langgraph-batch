@@ -1,4 +1,4 @@
-# `src/batch_bridge/errors.py`
+# `src/langgraph_batch/errors.py`
 
 `BatchIngestException` represents failures that should be reported back to every
 origin in a provider batch.

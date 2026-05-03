@@ -2,6 +2,9 @@
 
 Packaging uses Hatchling with a `src/` layout.
 
+The distribution name is `langgraph-batch`; the import package is
+`langgraph_batch`. Keep those names aligned with user-facing docs and examples.
+
 ## Dependency Policy
 
 Core dependencies should be limited to local LangGraph runtime needs. Provider
@@ -12,10 +15,14 @@ SDKs belong in optional extras:
 - `.[postgres]` for the reference durable scheduler.
 
 If a provider or optional runtime module is imported from
-`batch_bridge.__init__`, it must be lazy so these extras remain optional.
+`langgraph_batch.__init__`, it must be lazy so these extras remain optional.
 
 Do not add `langgraph-api` or `langgraph-sdk` as required dependencies for core
 bridge behavior. Runtime-specific orchestration belongs behind `_scheduler.py`.
+
+This package is not a LangGraph checkpointer. Use official
+`langgraph-checkpoint-*` packages for graph state persistence; scheduler
+backends here only persist delayed poll jobs.
 
 ## Build Excludes
 

@@ -2,8 +2,8 @@ import types
 
 import pytest
 
-from batch_bridge._openai import OpenAIBridge, OpenAIHandler, patch_openai
-from batch_bridge.errors import BatchIngestException
+from langgraph_batch._openai import OpenAIBridge, OpenAIHandler, patch_openai
+from langgraph_batch.errors import BatchIngestException
 
 
 class FakeBatches:
@@ -74,7 +74,7 @@ async def test_openai_poll_maps_request_errors_to_resumable_exceptions() -> None
 
     assert await handler.poll("batch-1") == {
         "0": {
-            "__batch_bridge__": {
+            "__langgraph_batch__": {
                 "kind": "exception",
                 "detail": '{"message": "bad request"}',
             }

@@ -7,6 +7,8 @@ title: Getting Started
 Start with the local example. It runs a real LangGraph graph against a fake
 delayed batch provider, so there are no API keys or network calls involved.
 
+Install the package as `langgraph-batch` and import it as `langgraph_batch`.
+
 ```bash
 uv run python examples/examples/local_graph.py
 ```
@@ -14,7 +16,7 @@ uv run python examples/examples/local_graph.py
 The example demonstrates the minimum local setup:
 
 ```python
-from batch_bridge import Bridge, LocalGraphScheduler, register_graph, set_scheduler
+from langgraph_batch import Bridge, LocalGraphScheduler, register_graph, set_scheduler
 
 scheduler = LocalGraphScheduler()
 set_scheduler(scheduler)
@@ -77,13 +79,13 @@ await bridge_graph.ainvoke(
 ```
 
 The bridge checkpoint contains the in-flight provider batch payload and the
-origin caller task metadata. Once the provider result is ready, BatchBridge uses
+origin caller task metadata. Once the provider result is ready, LangGraph Batch uses
 that metadata to resume the interrupted caller graph.
 
-BatchBridge includes `PostgresScheduler` as the reference durable scheduler:
+LangGraph Batch includes `PostgresScheduler` as the reference durable scheduler:
 
 ```python
-from batch_bridge import PostgresScheduler, set_scheduler
+from langgraph_batch import PostgresScheduler, set_scheduler
 
 scheduler = PostgresScheduler("postgresql://localhost:5432/postgres")
 await scheduler.setup()
@@ -100,5 +102,6 @@ await scheduler.run_due_jobs(limit=50)
 The scheduler persists poll jobs in PostgreSQL and uses PostgreSQL locks so
 multiple workers can safely claim different due jobs.
 
-See the repository README for complete OpenAI, Anthropic, and custom provider
-examples.
+See [LangGraph Ecosystem](ecosystem.md) for how the scheduler relates to
+LangGraph checkpointers, and see the repository README for complete OpenAI,
+Anthropic, and custom provider examples.

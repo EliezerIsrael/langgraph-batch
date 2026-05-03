@@ -2,7 +2,7 @@
 
 This test covers the durable scheduler path rather than provider parsing.
 
-It starts a caller graph against `PostgresScheduler`, lets BatchBridge persist a
+It starts a caller graph against `PostgresScheduler`, lets LangGraph Batch persist a
 poll job, replaces the scheduler instance, re-registers the same compiled
 graphs, runs due jobs, and verifies the interrupted caller resumes.
 

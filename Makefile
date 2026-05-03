@@ -4,10 +4,10 @@ build-docs:
 	uv run --with-editable . python -m mkdocs build --clean -f docs/mkdocs.yml --strict
 
 serve-clean-docs: clean-docs
-	uv run --with-editable . python -m mkdocs serve -c -f docs/mkdocs.yml --strict -w ./src/batch_bridge
+	uv run --with-editable . python -m mkdocs serve -c -f docs/mkdocs.yml --strict -w ./src/langgraph_batch
 
 serve-docs: build-typedoc
-	uv run --with-editable . python -m mkdocs serve -f docs/mkdocs.yml -w ./src/batch_bridge -w README.md
+	uv run --with-editable . python -m mkdocs serve -f docs/mkdocs.yml -w ./src/langgraph_batch -w README.md
 
 ## Run format against the project documentation.
 format-docs:

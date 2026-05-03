@@ -1,8 +1,8 @@
-# `src/batch_bridge/_openai.py`
+# `src/langgraph_batch/_openai.py`
 
 This adapter maps OpenAI Chat Completions requests onto OpenAI's Batch API.
 `openai` is an optional dependency; keep imports lazy enough that
-`import batch_bridge` works without it.
+`import langgraph_batch` works without it.
 
 ## Submit Behavior
 
@@ -27,7 +27,7 @@ When ready, the adapter reads `output_file_id` and parses JSONL request output
 objects. Result ordering is not trusted. The returned value is a dict keyed by
 `custom_id`, because provider output order may differ from input order.
 
-Per-request provider errors are converted into BatchBridge out-of-band exception
+Per-request provider errors are converted into LangGraph Batch out-of-band exception
 payloads. Batch-level failure raises `BatchIngestException`.
 
 ## Known Limits

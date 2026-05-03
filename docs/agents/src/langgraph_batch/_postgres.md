@@ -1,9 +1,9 @@
-# `src/batch_bridge/_postgres.py`
+# `src/langgraph_batch/_postgres.py`
 
 This module owns the reference durable scheduler implementation.
 
 `PostgresScheduler` is optional and must keep `psycopg` imports lazy so
-`import batch_bridge` works without installing the `postgres` extra.
+`import langgraph_batch` works without installing the `postgres` extra.
 
 ## Scheduler State
 

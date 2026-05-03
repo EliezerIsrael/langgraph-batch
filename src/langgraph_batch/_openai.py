@@ -7,8 +7,8 @@ import typing
 
 from typing_extensions import TypedDict
 
-from batch_bridge._base import BatchDecision, Bridge, CompiledBridge
-from batch_bridge.errors import BatchIngestException
+from langgraph_batch._base import BatchDecision, Bridge, CompiledBridge
+from langgraph_batch.errors import BatchIngestException
 
 if typing.TYPE_CHECKING:
     from openai import AsyncOpenAI
@@ -71,7 +71,7 @@ class Task(TypedDict, total=False):
 def patch_openai(
     client: typing.Optional["AsyncOpenAI"] = None,
     *,
-    graph_id: str = "BatchBridge",
+    graph_id: str = "LangGraphBatch",
     thread_id: str | None = None,
     poll_interval_seconds: float = 30,
     should_submit: typing.Optional[
@@ -106,7 +106,7 @@ def patch_openai(
 def OpenAIBridge(
     client: typing.Optional["AsyncOpenAI"] = None,
     *,
-    graph_id: str = "BatchBridge",
+    graph_id: str = "LangGraphBatch",
     poll_interval_seconds: float = 30,
     should_submit: typing.Optional[
         typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
@@ -217,7 +217,7 @@ class OpenAIHandler:
                     results[custom_id] = body
                 elif error := data.get("error"):
                     results[custom_id] = {
-                        "__batch_bridge__": {
+                        "__langgraph_batch__": {
                             "kind": "exception",
                             "detail": json.dumps(error),
                         }

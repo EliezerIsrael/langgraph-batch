@@ -3,13 +3,13 @@ from langgraph.graph import StateGraph
 from openai import AsyncOpenAI
 from typing_extensions import Annotated, TypedDict
 
-from batch_bridge import patch_openai, register_graph
+from langgraph_batch import patch_openai, register_graph
 
 # This MUST be defined at the global level if you want
 # it to still work through server revisions / restarts / etc.
 client = patch_openai(
     AsyncOpenAI(),
-    graph_id="openai-batch-bridge",
+    graph_id="openai-langgraph-batch",
     thread_id="shared-openai-batch-queue",
 )
 

@@ -1,12 +1,12 @@
 # `tests/test_local_langgraph.py`
 
-These tests prove BatchBridge can run against local LangGraph graphs without
+These tests prove LangGraph Batch can run against local LangGraph graphs without
 LangGraph Platform SDKs.
 
 The variable-call test runs several caller threads through branching graph paths
 with zero, one, two, or three `bridge.wait(...)` calls. Some calls happen
 sequentially inside one LangGraph node, so the test covers LangGraph's
-order-based interrupt resume behavior as well as BatchBridge's batching. It
+order-based interrupt resume behavior as well as LangGraph Batch's batching. It
 verifies that derived bridge thread ids keep independent caller runs from
 contaminating each other and that no caller is left parked on a hidden
 interrupt.

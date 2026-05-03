@@ -2,7 +2,7 @@ import datetime
 
 import pytest
 
-from batch_bridge._base import (
+from langgraph_batch._base import (
     CLEAR_STATE,
     _batch_exception,
     _map_results_to_origins,
@@ -11,8 +11,8 @@ from batch_bridge._base import (
     _reduce_in_flight,
     _submit_after_minute,
 )
-from batch_bridge.errors import BatchIngestException
-from batch_bridge.types import RemoveBatch
+from langgraph_batch.errors import BatchIngestException
+from langgraph_batch.types import RemoveBatch
 
 
 def _origin(task_id: str) -> dict[str, str]:

@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph
 from typing_extensions import TypedDict
 
-from batch_bridge import Bridge, LocalGraphScheduler, register_graph, set_scheduler
+from langgraph_batch import Bridge, LocalGraphScheduler, register_graph, set_scheduler
 
 
 class CallState(TypedDict):

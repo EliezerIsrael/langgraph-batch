@@ -1,6 +1,6 @@
 # `tests/fake_platform_clients.py`
 
-These fakes model provider batch APIs closely enough to catch BatchBridge
+These fakes model provider batch APIs closely enough to catch LangGraph Batch
 integration mistakes without network access.
 
 ## What They Intentionally Model
@@ -32,6 +32,6 @@ Anthropic fake behavior:
 
 These fakes are not complete SDK emulators. They do not model auth, HTTP errors,
 pagination, cancellation timing, rate limits, OpenAI `error_file_id` merging, or
-all request parameters. Add only enough behavior to test a concrete BatchBridge
+all request parameters. Add only enough behavior to test a concrete LangGraph Batch
 assumption.
 

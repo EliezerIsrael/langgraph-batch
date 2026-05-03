@@ -1,7 +1,11 @@
-# `src/batch_bridge`
+# `src/langgraph_batch`
 
 This package is split into a provider-neutral LangGraph bridge core and thin
 provider adapters.
+
+Public imports live under `langgraph_batch`. Do not add a compatibility
+namespace; this project is still pre-adoption and the rename is intentionally
+breaking.
 
 ## Ownership Boundaries
 
@@ -15,7 +19,11 @@ provider adapters.
 - `__init__.py`: lazy public API wrappers.
 
 Provider adapters should not know how LangGraph resumption works. They should
-only submit batches and poll into BatchBridge's result shapes.
+only submit batches and poll into LangGraph Batch's result shapes.
+
+Do not implement graph checkpoint persistence here. Durable graph state belongs
+to LangGraph checkpointer packages; this package only coordinates batch
+submission, polling, and scheduler wakeups.
 
 The core should not know provider status names beyond `None` meaning "not
 ready" and mappings/sequences/exceptions meaning "ready enough to resume." It

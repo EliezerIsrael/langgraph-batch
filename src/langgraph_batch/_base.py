@@ -15,15 +15,15 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, Send, interrupt
 from typing_extensions import Annotated, TypedDict
 
-from batch_bridge._scheduler import get_scheduler, register_graph
-from batch_bridge.errors import BatchIngestException
-from batch_bridge.types import InFlightBatch, QueueItem, RemoveBatch, T, U, V
+from langgraph_batch._scheduler import get_scheduler, register_graph
+from langgraph_batch.errors import BatchIngestException
+from langgraph_batch.types import InFlightBatch, QueueItem, RemoveBatch, T, U, V
 
 if typing.TYPE_CHECKING:
     pass
 
 BatchDecision = bool | typing.Awaitable[bool]
-CLEAR_STATE = {"__batch_bridge_op__": "clear"}
+CLEAR_STATE = {"__langgraph_batch_op__": "clear"}
 CONFIG_KEY_TASK_ID = "__pregel_task_id"
 
 
@@ -31,7 +31,7 @@ class CompiledBridge(CompiledStateGraph, typing.Generic[T, U]):
     def __init__(
         self,
         *args: typing.Any,
-        graph_id: str = "BatchBridge",
+        graph_id: str = "LangGraphBatch",
         __output_coercer__: typing.Callable[[U], typing.Any] | None = None,
         **kwargs: typing.Any,
     ) -> None:
@@ -72,7 +72,7 @@ class Bridge:
                 [list[QueueItem[T]], typing.Optional[datetime.datetime]], BatchDecision
             ]
         ] = None,
-        graph_id: str = "BatchBridge",
+        graph_id: str = "LangGraphBatch",
         __output_coercer__: typing.Callable[[U], V] | None = None,
         poll_interval_seconds: float = 30,
         checkpointer: typing.Any = None,
@@ -220,7 +220,7 @@ class Bridge:
                 [list[QueueItem[T]], typing.Optional[datetime.datetime]], BatchDecision
             ]
         ] = None,
-        graph_id: str = "BatchBridge",
+        graph_id: str = "LangGraphBatch",
         poll_interval_seconds: float = 30,
         checkpointer: typing.Any = None,
         # job_ttl: typing.Optional[datetime.timedelta] = MISSING, # type: ignore
@@ -250,7 +250,9 @@ async def wait(
     }
     try:
         result = interrupt(task)
-        if isinstance(result, dict) and (out_of_band := result.get("__batch_bridge__")):
+        if isinstance(result, dict) and (
+            out_of_band := result.get("__langgraph_batch__")
+        ):
             if out_of_band["kind"] == "exception":
                 raise BatchIngestException(out_of_band["detail"])
             raise NotImplementedError(f"Unknown out of band type: {out_of_band}")
@@ -288,7 +290,7 @@ def _current_graph_id(configurable: dict[str, typing.Any]) -> str:
     if graph_id := configurable.get("assistant_id") or configurable.get("graph_id"):
         return graph_id
     raise ValueError(
-        "BatchBridge local execution requires configurable['graph_id'] for caller graphs"
+        "LangGraph Batch local execution requires configurable['graph_id'] for caller graphs"
     )
 
 
@@ -308,7 +310,7 @@ async def _maybe_await(value: BatchDecision) -> bool:
 
 def _batch_exception(detail: str) -> dict[str, dict[str, str]]:
     return {
-        "__batch_bridge__": {
+        "__langgraph_batch__": {
             "kind": "exception",
             "detail": detail,
         }
@@ -392,17 +394,17 @@ def _reduce_in_flight(
 
 
 def _is_clear_state(value: typing.Any) -> bool:
-    return isinstance(value, dict) and value.get("__batch_bridge_op__") == "clear"
+    return isinstance(value, dict) and value.get("__langgraph_batch_op__") == "clear"
 
 
 def _remove_batch(batch_id: str) -> dict[str, str]:
-    return {"__batch_bridge_op__": "remove_batch", "batch_id": batch_id}
+    return {"__langgraph_batch_op__": "remove_batch", "batch_id": batch_id}
 
 
 def _is_remove_batch(value: typing.Any) -> bool:
     return (
         isinstance(value, dict)
-        and value.get("__batch_bridge_op__") == "remove_batch"
+        and value.get("__langgraph_batch_op__") == "remove_batch"
         and "batch_id" in value
     )
 

@@ -10,5 +10,5 @@ Current behavior:
 - reads environment from `.env`.
 
 Do not add unrelated graph ids from upstream/source projects. A stale
-`langgraph.json` makes deployment fail before BatchBridge code is exercised.
+`langgraph.json` makes deployment fail before LangGraph Batch code is exercised.
 

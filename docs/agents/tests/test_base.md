@@ -1,6 +1,6 @@
 # `tests/test_base.py`
 
-These tests cover BatchBridge core invariants that are easy to regress while
+These tests cover LangGraph Batch core invariants that are easy to regress while
 changing reducers or polling behavior.
 
 Important cases:
