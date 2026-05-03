@@ -25,6 +25,10 @@ is to wake the right bridge graph thread.
 them `running`, invokes the graph, then deletes successful jobs. Failed jobs are
 returned to `pending` with a retry delay.
 
+Due submit jobs for the same bridge graph/thread are coalesced into one graph
+invocation. This matches the local scheduler and avoids stale overlapping batch
+creation when many caller tasks enqueue at once.
+
 Running jobs carry `lock_expires_at`. If a worker dies after claiming a row,
 another worker can reclaim it after the lease expires.
 
@@ -39,6 +43,10 @@ If `submit` is called re-entrantly for a graph/thread that is already active in
 this process, it persists an immediate job instead of blocking inline. This
 preserves the local scheduler behavior needed for sequential `bridge.wait(...)`
 calls inside one resumed LangGraph node.
+
+`flush` jobs are stored in the same table as `poll` jobs. A flush job wakes a
+bridge queue to submit an underfilled batch after idle or max-wait policy
+timers expire.
 
 ## Test Coverage
 

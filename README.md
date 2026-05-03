@@ -250,19 +250,34 @@ batched independently.
 
 ## Submission Timing
 
-`should_submit(tasks, last_submit_time)` decides when queued tasks become a
-provider batch. It can be sync or async.
+Use the built-in batch policy for normal provider batching:
 
 ```python
 bridge = Bridge(
     submit_batch,
     poll_batch,
-    should_submit=lambda tasks, _last_submit: len(tasks) >= 50,
+    max_batch_size=50,
+    idle_flush_seconds=5,
+    max_wait_seconds=30,
 )
 ```
 
-If omitted, LangGraph Batch submits the first queued task immediately and then waits
-at least 60 seconds between later submissions on the same bridge thread.
+This submits as soon as 50 requests are queued. If the queue is underfilled
+because all caller graphs are interrupted waiting for results, a scheduled
+`flush` event submits the partial batch after 5 seconds of queue idleness or
+after the oldest request has waited 30 seconds.
+
+`max_batch_size` is a real cap, not just a trigger. If more than 50 requests are
+queued, LangGraph Batch submits the first 50 and leaves the rest queued for the
+next batch.
+
+For unusual policies, `should_submit(tasks, last_submit_time)` can still decide
+when queued tasks become a provider batch. It can be sync or async, but it
+cannot be combined with the built-in batch policy arguments.
+
+If no built-in policy and no custom `should_submit` are provided, LangGraph
+Batch submits the first queued task immediately and then waits at least 60
+seconds between later submissions on the same bridge thread.
 
 ## Local Runtime
 

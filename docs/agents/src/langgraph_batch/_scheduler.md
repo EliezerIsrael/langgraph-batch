@@ -15,6 +15,7 @@ It owns:
 - background poll tasks;
 - per graph/thread locks for submit and resume operations.
 - a small per graph/thread queue for re-entrant submissions.
+- coalescing for queued submit events on the same bridge graph/thread.
 
 Bridge graphs register themselves when constructed. Caller graphs must be
 registered explicitly with `register_graph("caller-id", compiled_graph)` and
@@ -31,7 +32,10 @@ invokes the bridge graph with `{"event": "poll", ...}`. Scheduled polls run
 through the same per graph/thread lock as direct submissions.
 
 When a graph/thread lock is already held, `submit` queues the invocation as a
-background task instead of waiting inline. This matters for sequential
+background task instead of waiting inline. Submit events for the same
+graph/thread are coalesced into one graph invocation before the bridge checks
+batch policy. This prevents concurrent caller interrupts from creating stale,
+overlapping provider batches. This matters for sequential
 `bridge.wait(...)` calls inside one LangGraph node: polling batch A resumes the
 caller, the caller immediately interrupts again and submits batch B, and batch B
 must not mutate the bridge thread before batch A's poll update commits.

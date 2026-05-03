@@ -77,6 +77,9 @@ def patch_openai(
     should_submit: typing.Optional[
         typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
     ] = None,
+    max_batch_size: int | None = None,
+    idle_flush_seconds: float | None = None,
+    max_wait_seconds: float | None = None,
 ) -> AsyncOpenAI:
     from openai import AsyncOpenAI
     from openai._types import NotGiven
@@ -88,6 +91,9 @@ def patch_openai(
         graph_id=graph_id,
         poll_interval_seconds=poll_interval_seconds,
         should_submit=should_submit,
+        max_batch_size=max_batch_size,
+        idle_flush_seconds=idle_flush_seconds,
+        max_wait_seconds=max_wait_seconds,
     )
 
     @functools.wraps(client.chat.completions.create)
@@ -111,6 +117,9 @@ def OpenAIBridge(
     should_submit: typing.Optional[
         typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
     ] = None,
+    max_batch_size: int | None = None,
+    idle_flush_seconds: float | None = None,
+    max_wait_seconds: float | None = None,
 ) -> CompiledBridge[CompletionInputs, CompletionOutputs]:
     handler = OpenAIHandler(client)
     return Bridge(
@@ -120,6 +129,9 @@ def OpenAIBridge(
         __output_coercer__=handler.coerce_response,
         poll_interval_seconds=poll_interval_seconds,
         should_submit=should_submit,
+        max_batch_size=max_batch_size,
+        idle_flush_seconds=idle_flush_seconds,
+        max_wait_seconds=max_wait_seconds,
     )
 
 

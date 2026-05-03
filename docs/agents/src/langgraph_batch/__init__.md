@@ -10,6 +10,7 @@ optional-runtime modules inside wrapper functions only.
 Public exports currently include:
 
 - `Bridge`
+- `BatchPolicy`
 - `wait`
 - `patch_openai`
 - `OpenAIBridge`

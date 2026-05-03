@@ -26,6 +26,8 @@ bridge = Bridge(
     poll_batch,
     graph_id="draft-bridge",
     poll_interval_seconds=0.01,
+    max_batch_size=50,
+    idle_flush_seconds=5,
 )
 ```
 
@@ -57,6 +59,10 @@ await scheduler.drain()
 `scheduler.drain()` is mainly for scripts and tests. A long-running service can
 let scheduled polls run in the background, or install a custom scheduler with
 `set_scheduler(...)`.
+
+`max_batch_size` caps provider batches. `idle_flush_seconds` flushes an
+underfilled queue when no new requests arrive, which matters when all caller
+graphs are interrupted waiting for batch results.
 
 ## Long-Running Batches
 

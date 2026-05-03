@@ -10,7 +10,13 @@ from collections import defaultdict
 
 from langgraph.types import Command
 
-from langgraph_batch._scheduler import _coerce_resume, _config, _has_interrupts_on_next
+from langgraph_batch._scheduler import (
+    _coerce_resume,
+    _config,
+    _has_interrupts_on_next,
+    _is_submit_input,
+    _merge_submit_inputs,
+)
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -159,17 +165,24 @@ class PostgresScheduler:
         execution. Failed jobs are returned to ``pending`` with a retry delay.
         """
         jobs = await self._claim_due_jobs(limit=limit)
-        for job in jobs:
+        for job_group in _coalesce_submit_jobs(jobs):
             try:
+                input = (
+                    _merge_submit_inputs([job["input"] for job in job_group])
+                    if len(job_group) > 1
+                    else job_group[0]["input"]
+                )
                 await self._invoke_when_available(
-                    job["graph_id"],
-                    job["thread_id"],
-                    job["input"],
+                    job_group[0]["graph_id"],
+                    job_group[0]["thread_id"],
+                    input,
                 )
             except Exception as exc:
-                await self._fail_job(job["id"], exc)
+                for job in job_group:
+                    await self._fail_job(job["id"], exc)
             else:
-                await self._complete_job(job["id"])
+                for job in job_group:
+                    await self._complete_job(job["id"])
         return len(jobs)
 
     async def run_until_idle(self, *, limit: int = 100) -> int:
@@ -329,6 +342,23 @@ def _utc_now() -> datetime.datetime:
 def _validate_identifier(value: str) -> None:
     if not _IDENTIFIER.match(value):
         raise ValueError(f"Invalid PostgreSQL identifier {value!r}")
+
+
+def _coalesce_submit_jobs(
+    jobs: list[dict[str, typing.Any]],
+) -> list[list[dict[str, typing.Any]]]:
+    groups: list[list[dict[str, typing.Any]]] = []
+    submit_groups: dict[tuple[str, str], list[dict[str, typing.Any]]] = {}
+    for job in jobs:
+        key = (job["graph_id"], job["thread_id"])
+        if _is_submit_input(job["input"]):
+            if key not in submit_groups:
+                submit_groups[key] = []
+                groups.append(submit_groups[key])
+            submit_groups[key].append(job)
+        else:
+            groups.append([job])
+    return groups
 
 
 def _advisory_lock_id(graph_id: str, thread_id: str) -> int:

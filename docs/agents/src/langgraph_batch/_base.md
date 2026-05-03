@@ -50,6 +50,16 @@ reducer update, not by replacing state wholesale.
 
 ## Submit Timing
 
+The built-in `BatchPolicy` is the preferred path for normal batching. It
+supports:
+
+- `max_batch_size`: hard cap on one provider batch.
+- `idle_flush_seconds`: submit an underfilled queue after no new arrivals.
+- `max_wait_seconds`: submit once the oldest queued task has waited too long.
+
+Flushes are bridge events scheduled through the active scheduler. Durable
+schedulers must persist them just like poll events.
+
 The default `should_submit` is `_submit_after_minute`. It submits immediately
 when `last_submit_time is None`; this avoids stranding the first task forever.
 After that, it waits at least 60 seconds between submissions to reduce provider
@@ -57,7 +67,12 @@ rate-limit pressure.
 
 Custom `should_submit` callbacks may be sync or async. They receive queued
 `QueueItem` objects, not raw task payloads, so they can inspect origin metadata
-if needed.
+if needed. They cannot be combined with built-in policy arguments.
+
+The queue reducer deduplicates by origin task id. This is required because when
+one provider batch resumes only some parallel interrupts, LangGraph can re-fire
+still-pending interrupts; those re-fires must not enqueue duplicate provider
+requests.
 
 ## Poll Results
 

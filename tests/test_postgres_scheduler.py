@@ -298,6 +298,61 @@ async def test_postgres_scheduler_handles_parallel_batching(
 
 
 @pytest.mark.anyio
+async def test_postgres_scheduler_persists_idle_flush_jobs(
+    postgres_table: str,
+) -> None:
+    provider = RecordingProvider()
+    first_scheduler = PostgresScheduler(POSTGRES_DSN, table_name=postgres_table)
+    set_scheduler(first_scheduler)
+    bridge = Bridge(
+        provider.submit,
+        provider.poll,
+        graph_id="pg-idle-flush-bridge",
+        poll_interval_seconds=0,
+        max_batch_size=2,
+        idle_flush_seconds=0.01,
+    )
+
+    async def model(state: State) -> dict[str, str]:
+        result = await bridge.wait({"prompt": state["prompt"]})
+        return {"result": result}
+
+    graph = (
+        StateGraph(State)
+        .add_node(model)
+        .add_edge("__start__", "model")
+        .add_edge("model", "__end__")
+        .compile(checkpointer=InMemorySaver())
+    )
+    register_graph("pg-idle-flush-caller", graph)
+
+    config = {
+        "configurable": {
+            "thread_id": "idle-flush",
+            "graph_id": "pg-idle-flush-caller",
+        }
+    }
+    await graph.ainvoke({"prompt": "partial", "result": None}, config)
+
+    assert provider.batches == {}
+    assert [job["input"] for job in await _fetch_jobs(first_scheduler)] == [
+        {"event": "flush"}
+    ]
+
+    restarted_scheduler = PostgresScheduler(POSTGRES_DSN, table_name=postgres_table)
+    set_scheduler(restarted_scheduler)
+    register_graph("pg-idle-flush-bridge", bridge)
+    register_graph("pg-idle-flush-caller", graph)
+
+    await asyncio.sleep(0.02)
+    assert await restarted_scheduler.run_until_idle() == 2
+
+    state = await graph.aget_state(config)
+    assert state.next == ()
+    assert state.values["result"] == "processed partial"
+
+
+@pytest.mark.anyio
 async def test_postgres_scheduler_reclaims_expired_running_jobs(
     postgres_table: str,
 ) -> None:

@@ -4,7 +4,7 @@ This library provides functionality for batching items and processing them in bu
 integrating with LangGraph's interrupt semantics for efficient batch handling.
 """
 
-from langgraph_batch._base import Bridge, wait
+from langgraph_batch._base import BatchPolicy, Bridge, wait
 from langgraph_batch._scheduler import (
     DurableLangGraphBatchScheduler,
     LocalGraphScheduler,
@@ -43,6 +43,7 @@ def PostgresScheduler(*args, **kwargs):
 
 __all__ = [
     "AnthropicBridge",
+    "BatchPolicy",
     "Bridge",
     "DurableLangGraphBatchScheduler",
     "LocalGraphScheduler",

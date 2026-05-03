@@ -44,7 +44,7 @@ and adding provider-shape tests.
 keyword arguments and strips `NotGiven`; positional-argument compatibility is
 not guaranteed.
 
-`patch_openai` accepts `graph_id`, `thread_id`, `poll_interval_seconds`, and
-`should_submit`. `thread_id` is passed to `bridge.wait(...)`; use it when the
-patched client should contribute requests to a shared bridge queue across caller
-threads.
+`patch_openai` accepts `graph_id`, `thread_id`, `poll_interval_seconds`,
+`should_submit`, and built-in batch policy arguments. `thread_id` is passed to
+`bridge.wait(...)`; use it when the patched client should contribute requests to
+a shared bridge queue across caller threads.

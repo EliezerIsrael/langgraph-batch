@@ -10,6 +10,7 @@ description: API reference for LangGraph Batch
 ::: langgraph_batch
     options:
       members:
+        - BatchPolicy
         - Bridge
         - OpenAIBridge
         - AnthropicBridge

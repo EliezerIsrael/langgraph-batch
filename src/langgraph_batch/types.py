@@ -21,6 +21,8 @@ class InFlightBatch(TypedDict, typing.Generic[T]):
 
 
 class QueueItem(TypedDict, typing.Generic[T]):
+    queue_id: str
+    enqueued_at: float
     origin: Origin
     task: T
 
@@ -28,3 +30,8 @@ class QueueItem(TypedDict, typing.Generic[T]):
 @dataclasses.dataclass(frozen=True)
 class RemoveBatch:
     batch_id: str
+
+
+@dataclasses.dataclass(frozen=True)
+class RemoveTasks:
+    queue_ids: typing.AbstractSet[str]
