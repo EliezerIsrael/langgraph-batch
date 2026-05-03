@@ -4,7 +4,8 @@ The package root intentionally exposes convenience wrappers while preserving
 optional dependency boundaries.
 
 Keep provider imports lazy. `import batch_bridge` must not require `openai` or
-`anthropic`. Import provider modules inside wrapper functions only.
+`anthropic`. `PostgresScheduler` must also keep `psycopg` optional. Import
+optional-runtime modules inside wrapper functions only.
 
 Public exports currently include:
 
@@ -14,8 +15,11 @@ Public exports currently include:
 - `OpenAIBridge`
 - `AnthropicBridge`
 - `LocalGraphScheduler`
+- `PostgresScheduler`
+- `DurableBatchBridgeScheduler`
 - `register_graph`
 - `set_scheduler`
 
-If a new provider is added, expose it here only through a lazy wrapper and add an
-import test that passes without installing the provider SDK.
+If a new provider or optional runtime is added, expose it here only through a
+lazy wrapper and add an import test that passes without installing the optional
+dependency.

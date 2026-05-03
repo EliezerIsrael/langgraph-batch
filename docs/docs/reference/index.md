@@ -15,6 +15,8 @@ description: API reference for BatchBridge
         - AnthropicBridge
         - patch_openai
         - LocalGraphScheduler
+        - PostgresScheduler
+        - DurableBatchBridgeScheduler
         - register_graph
         - set_scheduler
         - wait

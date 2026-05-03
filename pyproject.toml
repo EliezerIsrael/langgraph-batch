@@ -6,12 +6,16 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
 dependencies = [
-    "langgraph>=0.2.66",
+    "langgraph>=1.0.0",
 ]
 
 [project.optional-dependencies]
 anthropic = ["anthropic>=0.52.0"]
 openai = ["openai>=1.61.1"]
+postgres = [
+    "langgraph-checkpoint-postgres>=3.0.0",
+    "psycopg[binary]>=3.2",
+]
 
 [project.packages]
 find = { where = ["src"] }
@@ -23,7 +27,7 @@ build-backend = "hatchling.build"
 [dependency-groups]
 dev = [
     "anyio>=4.8.0",
-    "langgraph-cli[inmem]>=0.1.70",
+    "langgraph-cli[inmem]>=0.4.8",
     "pytest>=8.3.4",
     "pytest-watch>=4.2.0",
     "pytest-xdist>=3.6.1",

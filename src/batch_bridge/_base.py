@@ -1,13 +1,14 @@
 import asyncio
 import collections.abc
 import datetime
+import types
 import typing
 import uuid
 from collections import defaultdict
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.config import get_config
-from langgraph.constants import CONF, CONFIG_KEY_TASK_ID
+from langgraph.constants import CONF
 from langgraph.errors import GraphInterrupt
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -23,6 +24,7 @@ if typing.TYPE_CHECKING:
 
 BatchDecision = bool | typing.Awaitable[bool]
 CLEAR_STATE = {"__batch_bridge_op__": "clear"}
+CONFIG_KEY_TASK_ID = "__pregel_task_id"
 
 
 class CompiledBridge(CompiledStateGraph, typing.Generic[T, U]):
@@ -46,6 +48,15 @@ class CompiledBridge(CompiledStateGraph, typing.Generic[T, U]):
         if self.__output_coercer__ is not None:
             result = self.__output_coercer__(result)
         return result
+
+
+async def _compiled_wait(
+    self: typing.Any, item: T, *, thread_id: str | None = None
+) -> U:
+    result = await wait(item, bridge_id=self.__graph_id__, thread_id=thread_id)
+    if self.__output_coercer__ is not None:
+        result = self.__output_coercer__(result)
+    return result
 
 
 class Bridge:
@@ -181,25 +192,23 @@ class Bridge:
 
         if checkpointer is None:
             checkpointer = InMemorySaver()
-        compiled: CompiledBridge[typing.Any, typing.Any] = CompiledBridge(
-            **(
-                StateGraph(State, input=InputSchema)
-                .add_node(poll_batch)
-                .add_node(create_batch)
-                .add_node(check_should_submit)
-                .add_conditional_edges(
-                    "__start__", route_entry, ["poll_batch", "check_should_submit"]
-                )
-                .compile(checkpointer=checkpointer, name=graph_id)
-                .__dict__
-            ),
-            graph_id=graph_id,
-            __output_coercer__=__output_coercer__,
+        compiled = (
+            StateGraph(State, input_schema=InputSchema)
+            .add_node(poll_batch)
+            .add_node(create_batch)
+            .add_node(check_should_submit)
+            .add_conditional_edges(
+                "__start__", route_entry, ["poll_batch", "check_should_submit"]
+            )
+            .compile(checkpointer=checkpointer, name=graph_id)
         )
+        compiled.__graph_id__ = graph_id
+        compiled.__output_coercer__ = __output_coercer__
+        compiled.wait = types.MethodType(_compiled_wait, compiled)
 
         register_graph(graph_id, compiled)
 
-        return compiled
+        return typing.cast(CompiledBridge[typing.Any, typing.Any], compiled)
 
     def __init__(
         self,
@@ -246,7 +255,8 @@ async def wait(
                 raise BatchIngestException(out_of_band["detail"])
             raise NotImplementedError(f"Unknown out of band type: {out_of_band}")
         return result
-    except GraphInterrupt:
+    except GraphInterrupt as exc:
+        task["origin"]["task_id"] = _resume_id_from_interrupt(exc, task_id)
         await get_scheduler().submit(
             thread_id=bridge_thread_id,
             graph_id=bridge_id,
@@ -280,6 +290,14 @@ def _current_graph_id(configurable: dict[str, typing.Any]) -> str:
     raise ValueError(
         "BatchBridge local execution requires configurable['graph_id'] for caller graphs"
     )
+
+
+def _resume_id_from_interrupt(exc: GraphInterrupt, fallback: str) -> str:
+    if exc.args and exc.args[0]:
+        interrupt = exc.args[0][0]
+        if interrupt_id := getattr(interrupt, "id", None):
+            return interrupt_id
+    return fallback
 
 
 async def _maybe_await(value: BatchDecision) -> bool:

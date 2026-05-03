@@ -51,5 +51,9 @@ origin metadata; the scheduler only needs to persist enough to wake the bridge
 graph later: bridge `graph_id`, bridge `thread_id`, poll input, and next run
 time.
 
+`DurableBatchBridgeScheduler` names that extended production contract:
+`setup`, `run_due_jobs`, and `run_until_idle` in addition to the base scheduler
+methods.
+
 Do not document `LocalGraphScheduler` as production-safe unless it gains durable
 storage and restart recovery.

@@ -58,7 +58,6 @@ plugins:
   - redirects:
       redirect_maps:
   - mkdocstrings:
-      custom_templates: templates
       handlers:
         python:
           options:

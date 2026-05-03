@@ -80,5 +80,25 @@ The bridge checkpoint contains the in-flight provider batch payload and the
 origin caller task metadata. Once the provider result is ready, BatchBridge uses
 that metadata to resume the interrupted caller graph.
 
+BatchBridge includes `PostgresScheduler` as the reference durable scheduler:
+
+```python
+from batch_bridge import PostgresScheduler, set_scheduler
+
+scheduler = PostgresScheduler("postgresql://localhost:5432/postgres")
+await scheduler.setup()
+set_scheduler(scheduler)
+```
+
+A worker process should register the bridge and caller graphs, then repeatedly
+run:
+
+```python
+await scheduler.run_due_jobs(limit=50)
+```
+
+The scheduler persists poll jobs in PostgreSQL and uses PostgreSQL locks so
+multiple workers can safely claim different due jobs.
+
 See the repository README for complete OpenAI, Anthropic, and custom provider
 examples.

@@ -23,6 +23,13 @@ pip install -e ".[openai]"
 pip install -e ".[anthropic]"
 ```
 
+Install the reference durable scheduler when you want PostgreSQL-backed poll
+jobs:
+
+```bash
+pip install -e ".[postgres]"
+```
+
 For local development and tests:
 
 ```bash
@@ -248,6 +255,42 @@ For production services, keep the process alive long enough for scheduled polls
 to run, or provide a scheduler that maps `submit`, `schedule_poll`, and `resume`
 to your runtime.
 
+## PostgreSQL Scheduler
+
+`PostgresScheduler` is the reference durable scheduler. It stores delayed poll
+jobs in PostgreSQL, claims due jobs with `FOR UPDATE SKIP LOCKED`, and uses
+PostgreSQL advisory locks to avoid concurrent mutation of the same graph/thread
+from multiple workers.
+
+```python
+from batch_bridge import PostgresScheduler, register_graph, set_scheduler
+
+scheduler = PostgresScheduler(
+    "postgresql://localhost:5432/postgres",
+    table_name="batch_bridge_scheduler_jobs",
+)
+await scheduler.setup()
+set_scheduler(scheduler)
+
+register_graph("openai-batch-bridge", bridge)
+register_graph("chat-graph", graph)
+```
+
+Run due poll jobs from a worker:
+
+```python
+while True:
+    claimed = await scheduler.run_due_jobs(limit=50)
+    if claimed == 0:
+        await asyncio.sleep(5)
+```
+
+`run_due_jobs(...)` deletes jobs after successful graph invocation. If graph
+invocation fails, the job returns to `pending` with a retry delay. If a provider
+batch is still not ready, the bridge graph schedules a new future poll job.
+Claimed jobs also have a lease timeout; if a worker dies while a job is
+`running`, another worker can reclaim it after the lease expires.
+
 ## Resuming After Long Batch Jobs
 
 Real provider batches can take hours. Do not rely on `LocalGraphScheduler` plus
@@ -285,34 +328,30 @@ The bridge checkpoint stores the provider batch payload and origin metadata, so
 the scheduler does not need to duplicate those details. It just needs to invoke
 the bridge graph's poll event on the right thread.
 
-A scheduler implementation has this shape:
+A scheduler implementation follows the `DurableBatchBridgeScheduler` protocol:
 
 ```python
-class DurableScheduler:
+class DurableBatchBridgeScheduler:
+    async def setup(self):
+        ...
+
     async def submit(self, *, graph_id, thread_id, input):
-        graph = load_registered_graph(graph_id)
-        await graph.ainvoke(input, {"configurable": {"thread_id": thread_id, "graph_id": graph_id}})
+        ...
 
     async def schedule_poll(self, *, graph_id, thread_id, input, after_seconds):
-        await jobs.insert(
-            graph_id=graph_id,
-            thread_id=thread_id,
-            input=input,
-            run_at=now() + after_seconds,
-        )
+        ...
 
     async def resume(self, *, graph_id, thread_id, task_resumes):
-        graph = load_registered_graph(graph_id)
-        await graph.ainvoke(
-            Command(resume=task_resumes),
-            {"configurable": {"thread_id": thread_id, "graph_id": graph_id}},
-        )
+        ...
+
+    async def run_due_jobs(self, *, limit=100) -> int:
+        ...
 ```
 
-Your worker loop then claims due jobs and calls `submit(...)` or directly
-invokes the bridge graph with the stored poll input. Use idempotent job claiming
-and retries: if polling fails before the in-flight batch is removed from bridge
-state, a later poll can safely try again.
+`PostgresScheduler` implements this protocol. Your worker loop calls
+`run_due_jobs(...)`. Use idempotent job claiming and retries: if polling fails
+before the in-flight batch is removed from bridge state, a later poll can safely
+try again.
 
 Two common failure modes to avoid:
 
@@ -329,7 +368,8 @@ Two common failure modes to avoid:
   interrupts, delayed provider readiness, out-of-order provider results, and
   variable numbers of calls per run.
 - Production durability requires a durable checkpointer and a durable scheduler;
-  the bundled `LocalGraphScheduler` is intentionally not that scheduler.
+  `PostgresScheduler` is the reference durable scheduler, while the bundled
+  `LocalGraphScheduler` is intentionally local-only.
 
 ## License
 

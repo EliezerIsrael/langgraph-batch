@@ -7,6 +7,7 @@ provider adapters.
 
 - `_base.py`: LangGraph interrupt, queueing, polling, and resume mechanics.
 - `_scheduler.py`: local graph scheduling and the replaceable runtime boundary.
+- `_postgres.py`: durable PostgreSQL scheduler and poll job claiming.
 - `_openai.py`: OpenAI Chat Completions Batch API shape.
 - `_anthropic.py`: Anthropic Message Batches shape.
 - `types.py`: internal coordination payloads shared across the core.

@@ -8,6 +8,8 @@ from langgraph.types import Command
 
 
 class BatchBridgeScheduler(typing.Protocol):
+    """Runtime boundary used by BatchBridge graphs."""
+
     async def submit(
         self,
         *,
@@ -32,6 +34,16 @@ class BatchBridgeScheduler(typing.Protocol):
         thread_id: str,
         task_resumes: dict[str, typing.Any],
     ) -> None: ...
+
+
+class DurableBatchBridgeScheduler(BatchBridgeScheduler, typing.Protocol):
+    """Scheduler contract for restart-safe batch polling."""
+
+    async def setup(self) -> None: ...
+
+    async def run_due_jobs(self, *, limit: int = 100) -> int: ...
+
+    async def run_until_idle(self, *, limit: int = 100) -> int: ...
 
 
 class LocalGraphScheduler:
@@ -87,7 +99,7 @@ class LocalGraphScheduler:
         config = _config(thread_id, graph_id)
         async with self._locks[(graph_id, thread_id)]:
             await graph.ainvoke(
-                Command(resume=task_resumes),
+                Command(resume=_coerce_resume(task_resumes)),
                 config,
             )
             while True:
@@ -173,6 +185,12 @@ def register_graph(graph_id: str, graph: typing.Any) -> None:
 
 def _config(thread_id: str, graph_id: str) -> dict[str, dict[str, str]]:
     return {"configurable": {"thread_id": thread_id, "graph_id": graph_id}}
+
+
+def _coerce_resume(task_resumes: dict[str, typing.Any]) -> typing.Any:
+    if len(task_resumes) == 1:
+        return next(iter(task_resumes.values()))
+    return task_resumes
 
 
 def _has_interrupts_on_next(state: typing.Any) -> bool:

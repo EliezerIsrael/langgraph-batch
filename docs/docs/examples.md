@@ -80,3 +80,20 @@ await jobs.insert(
 When the job is due, invoke the bridge graph on that same thread. The bridge
 checkpoint carries the provider batch id and caller task origins; the job queue
 only needs enough information to wake the bridge graph up again.
+
+With the reference PostgreSQL backend:
+
+```python
+scheduler = PostgresScheduler("postgresql://localhost:5432/postgres")
+await scheduler.setup()
+set_scheduler(scheduler)
+
+while True:
+    claimed = await scheduler.run_due_jobs(limit=50)
+    if claimed == 0:
+        await asyncio.sleep(5)
+```
+
+`PostgresScheduler` stores the job rows, claims them with row locks, and guards
+graph/thread execution with advisory locks. Claimed jobs have a lease timeout,
+so a crashed worker does not leave a poll job stuck in `running` forever.

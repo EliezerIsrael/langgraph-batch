@@ -5,7 +5,12 @@ integrating with LangGraph's interrupt semantics for efficient batch handling.
 """
 
 from batch_bridge._base import Bridge, wait
-from batch_bridge._scheduler import LocalGraphScheduler, register_graph, set_scheduler
+from batch_bridge._scheduler import (
+    DurableBatchBridgeScheduler,
+    LocalGraphScheduler,
+    register_graph,
+    set_scheduler,
+)
 
 
 def patch_openai(*args, **kwargs):
@@ -29,11 +34,20 @@ def OpenAIBridge(*args, **kwargs):
     return _OpenAIBridge(*args, **kwargs)
 
 
+def PostgresScheduler(*args, **kwargs):
+    """Create a durable PostgreSQL-backed scheduler."""
+    from batch_bridge._postgres import PostgresScheduler as _PostgresScheduler
+
+    return _PostgresScheduler(*args, **kwargs)
+
+
 __all__ = [
     "AnthropicBridge",
     "Bridge",
+    "DurableBatchBridgeScheduler",
     "LocalGraphScheduler",
     "OpenAIBridge",
+    "PostgresScheduler",
     "patch_openai",
     "register_graph",
     "set_scheduler",
