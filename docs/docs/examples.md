@@ -64,6 +64,27 @@ For cost-oriented provider batching, shared queues are usually the intended
 choice. For correctness-sensitive workflows where runs must not mix, keep the
 default isolated queue.
 
+## Batch Size and Flush Timing
+
+For normal batching, set a real cap plus a partial-batch flush window:
+
+```python
+bridge = Bridge(
+    submit_batch,
+    poll_batch,
+    max_batch_size=100,
+    idle_flush_seconds=5,
+    max_wait_seconds=30,
+)
+```
+
+`max_batch_size` limits each provider batch. `idle_flush_seconds` handles the
+common case where every caller graph is interrupted and no more requests are
+arriving. `max_wait_seconds` bounds latency for the oldest queued request.
+
+Flushes are scheduled through the installed scheduler, so the PostgreSQL
+scheduler persists them the same way it persists poll jobs.
+
 ## Durable Resume Shape
 
 For provider batches that may run for hours, treat polling as a durable job:

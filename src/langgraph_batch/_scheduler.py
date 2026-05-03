@@ -55,6 +55,10 @@ class LocalGraphScheduler:
         self._locks: defaultdict[tuple[str, str], asyncio.Lock] = defaultdict(
             asyncio.Lock
         )
+        self._pending_submits: defaultdict[
+            tuple[str, str], list[dict[str, typing.Any]]
+        ] = defaultdict(list)
+        self._pending_submit_tasks: set[tuple[str, str]] = set()
 
     def register_graph(self, graph_id: str, graph: typing.Any) -> None:
         self._graphs[graph_id] = graph
@@ -69,9 +73,18 @@ class LocalGraphScheduler:
         graph = self._get_graph(graph_id)
         lock = self._locks[(graph_id, thread_id)]
         if lock.locked():
-            self._track_background_task(
-                self._invoke_when_available(graph_id, thread_id, input)
-            )
+            if _is_submit_input(input):
+                key = (graph_id, thread_id)
+                self._pending_submits[key].append(input)
+                if key not in self._pending_submit_tasks:
+                    self._pending_submit_tasks.add(key)
+                    self._track_background_task(
+                        self._invoke_pending_submits_when_available(graph_id, thread_id)
+                    )
+            else:
+                self._track_background_task(
+                    self._invoke_when_available(graph_id, thread_id, input)
+                )
             return
         async with lock:
             await graph.ainvoke(input, _config(thread_id, graph_id))
@@ -150,6 +163,30 @@ class LocalGraphScheduler:
         async with self._locks[(graph_id, thread_id)]:
             await graph.ainvoke(input, _config(thread_id, graph_id))
 
+    async def _invoke_pending_submits_when_available(
+        self,
+        graph_id: str,
+        thread_id: str,
+    ) -> None:
+        key = (graph_id, thread_id)
+        graph = self._get_graph(graph_id)
+        try:
+            while self._pending_submits[key]:
+                async with self._locks[key]:
+                    inputs = self._pending_submits.pop(key, [])
+                    if inputs:
+                        await graph.ainvoke(
+                            _merge_submit_inputs(inputs),
+                            _config(thread_id, graph_id),
+                        )
+        finally:
+            self._pending_submit_tasks.discard(key)
+            if self._pending_submits[key]:
+                self._pending_submit_tasks.add(key)
+                self._track_background_task(
+                    self._invoke_pending_submits_when_available(graph_id, thread_id)
+                )
+
     def _track_background_task(
         self, coroutine: typing.Coroutine[typing.Any, typing.Any, typing.Any]
     ) -> None:
@@ -188,8 +225,6 @@ def _config(thread_id: str, graph_id: str) -> dict[str, dict[str, str]]:
 
 
 def _coerce_resume(task_resumes: dict[str, typing.Any]) -> typing.Any:
-    if len(task_resumes) == 1:
-        return next(iter(task_resumes.values()))
     return task_resumes
 
 
@@ -199,3 +234,20 @@ def _has_interrupts_on_next(state: typing.Any) -> bool:
         task.name in next_nodes and getattr(task, "interrupts", None)
         for task in state.tasks
     )
+
+
+def _is_submit_input(input: dict[str, typing.Any]) -> bool:
+    return input.get("event") == "submit" and "tasks" in input
+
+
+def _merge_submit_inputs(
+    inputs: typing.Sequence[dict[str, typing.Any]],
+) -> dict[str, typing.Any]:
+    tasks = []
+    for input in inputs:
+        input_tasks = input["tasks"]
+        if isinstance(input_tasks, list):
+            tasks.extend(input_tasks)
+        else:
+            tasks.append(input_tasks)
+    return {"event": "submit", "tasks": tasks}

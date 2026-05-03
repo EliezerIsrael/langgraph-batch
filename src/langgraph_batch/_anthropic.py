@@ -41,6 +41,9 @@ def AnthropicBridge(
     should_submit: typing.Optional[
         typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
     ] = None,
+    max_batch_size: int | None = None,
+    idle_flush_seconds: float | None = None,
+    max_wait_seconds: float | None = None,
 ) -> CompiledBridge[MessageInputs, MessageOutputs]:
     handler = AnthropicHandler(client)
     return Bridge(
@@ -50,6 +53,9 @@ def AnthropicBridge(
         __output_coercer__=handler.coerce_response,
         poll_interval_seconds=poll_interval_seconds,
         should_submit=should_submit,
+        max_batch_size=max_batch_size,
+        idle_flush_seconds=idle_flush_seconds,
+        max_wait_seconds=max_wait_seconds,
     )
 
 

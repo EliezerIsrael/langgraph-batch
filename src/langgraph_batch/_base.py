@@ -1,6 +1,8 @@
 import asyncio
 import collections.abc
+import dataclasses
 import datetime
+import time
 import types
 import typing
 import uuid
@@ -17,7 +19,15 @@ from typing_extensions import Annotated, TypedDict
 
 from langgraph_batch._scheduler import get_scheduler, register_graph
 from langgraph_batch.errors import BatchIngestException
-from langgraph_batch.types import InFlightBatch, QueueItem, RemoveBatch, T, U, V
+from langgraph_batch.types import (
+    InFlightBatch,
+    QueueItem,
+    RemoveBatch,
+    RemoveTasks,
+    T,
+    U,
+    V,
+)
 
 if typing.TYPE_CHECKING:
     pass
@@ -25,6 +35,23 @@ if typing.TYPE_CHECKING:
 BatchDecision = bool | typing.Awaitable[bool]
 CLEAR_STATE = {"__langgraph_batch_op__": "clear"}
 CONFIG_KEY_TASK_ID = "__pregel_task_id"
+
+
+@dataclasses.dataclass(frozen=True)
+class BatchPolicy:
+    """Built-in policy for turning queued requests into provider batches."""
+
+    max_batch_size: int | None = None
+    idle_flush_seconds: float | None = None
+    max_wait_seconds: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.max_batch_size is not None and self.max_batch_size < 1:
+            raise ValueError("max_batch_size must be at least 1")
+        if self.idle_flush_seconds is not None and self.idle_flush_seconds < 0:
+            raise ValueError("idle_flush_seconds must be non-negative")
+        if self.max_wait_seconds is not None and self.max_wait_seconds < 0:
+            raise ValueError("max_wait_seconds must be non-negative")
 
 
 class CompiledBridge(CompiledStateGraph, typing.Generic[T, U]):
@@ -72,6 +99,9 @@ class Bridge:
                 [list[QueueItem[T]], typing.Optional[datetime.datetime]], BatchDecision
             ]
         ] = None,
+        max_batch_size: int | None = None,
+        idle_flush_seconds: float | None = None,
+        max_wait_seconds: float | None = None,
         graph_id: str = "LangGraphBatch",
         __output_coercer__: typing.Callable[[U], V] | None = None,
         poll_interval_seconds: float = 30,
@@ -82,12 +112,21 @@ class Bridge:
             raise ValueError("submit must be a coroutine function")
         if not asyncio.iscoroutinefunction(poll):
             raise ValueError("poll must be a coroutine function")
-        if should_submit is None:
+        batch_policy = _build_batch_policy(
+            max_batch_size=max_batch_size,
+            idle_flush_seconds=idle_flush_seconds,
+            max_wait_seconds=max_wait_seconds,
+        )
+        if should_submit is not None and batch_policy is not None:
+            raise ValueError(
+                "Use either should_submit or built-in batch policy arguments, not both"
+            )
+        if should_submit is None and batch_policy is None:
             should_submit = _submit_after_minute
 
         class InputSchema(TypedDict):
             tasks: typing.Annotated[list[QueueItem[T]], _reduce_batch]
-            event: typing.Optional[typing.Literal["poll", "submit"]]
+            event: typing.Optional[typing.Literal["flush", "poll", "submit"]]
             in_flight: Annotated[list[InFlightBatch[T]], _reduce_in_flight]
 
         class State(InputSchema):
@@ -102,7 +141,7 @@ class Bridge:
             # The bridge stuff can be triggered when:
             # 1. A new task is enqueued
             # 2. A auto-cron to poll tasks is triggered
-            if state.get("event") == "submit":
+            if state.get("event") in {"submit", "flush"}:
                 return "check_should_submit"
             elif state.get("event") == "poll":
                 result = [
@@ -118,7 +157,8 @@ class Bridge:
 
         async def create_batch(state: State) -> dict:
             tasks = state.get("tasks", [])
-            task_values = [task["task"] for task in tasks]
+            tasks_to_submit = _tasks_to_submit(tasks, batch_policy)
+            task_values = [task["task"] for task in tasks_to_submit]
             batch_payload = await submit(task_values)
             # Start the poller
             batch_id = str(uuid.uuid4())
@@ -127,26 +167,52 @@ class Bridge:
             in_flight = InFlightBatch(
                 batch_id=batch_id,
                 batch_payload=batch_payload,
-                origins=[task["origin"] for task in tasks],
+                origins=[task["origin"] for task in tasks_to_submit],
             )
             await _schedule_poll(
                 graph_id=graph_id,
                 thread_id=bridge_thread_id,
                 after_seconds=poll_interval_seconds,
             )
+            if len(tasks_to_submit) < len(tasks):
+                await _schedule_flush(
+                    graph_id=graph_id,
+                    thread_id=bridge_thread_id,
+                    after_seconds=0,
+                )
             return {
                 "last_submit_time": datetime.datetime.now(datetime.timezone.utc),
-                "tasks": CLEAR_STATE,
+                "tasks": _remove_tasks(
+                    task["queue_id"] for task in tasks_to_submit if "queue_id" in task
+                ),
                 "in_flight": in_flight,
             }
 
         async def check_should_submit(state: State):
             last_submit_time = state.get("last_submit_time")
-            if state.get("tasks"):
-                resp = await _maybe_await(
-                    should_submit(state["tasks"], last_submit_time)
-                )
+            tasks = state.get("tasks", [])
+            if tasks:
+                if batch_policy is not None:
+                    if state.get("event") == "flush":
+                        resp = _policy_should_flush(tasks, batch_policy)
+                    else:
+                        resp = _policy_should_submit(tasks, batch_policy)
+                else:
+                    resp = await _maybe_await(
+                        typing.cast(typing.Callable, should_submit)(
+                            tasks, last_submit_time
+                        )
+                    )
                 goto = "create_batch" if resp else "__end__"
+                if not resp and batch_policy is not None:
+                    delay = _next_flush_delay(tasks, batch_policy)
+                    if delay is not None:
+                        configurable = get_config()[CONF]
+                        await _schedule_flush(
+                            graph_id=graph_id,
+                            thread_id=configurable["thread_id"],
+                            after_seconds=delay,
+                        )
             else:
                 goto = "__end__"
             update = (
@@ -220,6 +286,9 @@ class Bridge:
                 [list[QueueItem[T]], typing.Optional[datetime.datetime]], BatchDecision
             ]
         ] = None,
+        max_batch_size: int | None = None,
+        idle_flush_seconds: float | None = None,
+        max_wait_seconds: float | None = None,
         graph_id: str = "LangGraphBatch",
         poll_interval_seconds: float = 30,
         checkpointer: typing.Any = None,
@@ -241,6 +310,8 @@ async def wait(
     origin_thread_id = configurable["thread_id"]
     bridge_thread_id = thread_id or f"{bridge_id}:{origin_thread_id}"
     task = {
+        "queue_id": str(uuid.uuid4()),
+        "enqueued_at": time.time(),
         "task": item,
         "origin": {
             "assistant_id": assistant_id,
@@ -282,6 +353,22 @@ async def _schedule_poll(
         after_seconds=after_seconds,
         input={
             "event": "poll",
+        },
+    )
+
+
+async def _schedule_flush(
+    *,
+    graph_id: str,
+    thread_id: str,
+    after_seconds: float,
+) -> None:
+    await get_scheduler().schedule_poll(
+        graph_id=graph_id,
+        thread_id=thread_id,
+        after_seconds=after_seconds,
+        input={
+            "event": "flush",
         },
     )
 
@@ -368,11 +455,24 @@ def _reduce_batch(existing: list[T] | None, new: T | list[T] | dict) -> list[T]:
     if _is_clear_state(new):
         return []
     existing = existing if existing is not None else []
+    if _is_remove_tasks(new):
+        queue_ids = set(new["queue_ids"])
+        return [
+            task
+            for task in existing
+            if not isinstance(task, dict) or task.get("queue_id") not in queue_ids
+        ]
+    if isinstance(new, RemoveTasks):
+        return [
+            task
+            for task in existing
+            if not isinstance(task, dict) or task.get("queue_id") not in new.queue_ids
+        ]
     if isinstance(new, list):
         if any(_is_clear_state(item) for item in new):
             return []
-        return [*existing, *new]
-    return [*existing, new]
+        return _append_unique_queue_items(existing, new)
+    return _append_unique_queue_items(existing, [new])
 
 
 def _reduce_in_flight(
@@ -401,12 +501,58 @@ def _remove_batch(batch_id: str) -> dict[str, str]:
     return {"__langgraph_batch_op__": "remove_batch", "batch_id": batch_id}
 
 
+def _remove_tasks(queue_ids: typing.Iterable[str]) -> dict[str, list[str]]:
+    return {
+        "__langgraph_batch_op__": "remove_tasks",
+        "queue_ids": list(queue_ids),
+    }
+
+
 def _is_remove_batch(value: typing.Any) -> bool:
     return (
         isinstance(value, dict)
         and value.get("__langgraph_batch_op__") == "remove_batch"
         and "batch_id" in value
     )
+
+
+def _is_remove_tasks(value: typing.Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and value.get("__langgraph_batch_op__") == "remove_tasks"
+        and "queue_ids" in value
+    )
+
+
+def _append_unique_queue_items(
+    existing: list[T], new_items: typing.Sequence[T]
+) -> list[T]:
+    result = list(existing)
+    existing_origins = {
+        _queue_origin_key(item)
+        for item in result
+        if _queue_origin_key(item) is not None
+    }
+    for item in new_items:
+        origin_key = _queue_origin_key(item)
+        if origin_key is not None and origin_key in existing_origins:
+            continue
+        if origin_key is not None:
+            existing_origins.add(origin_key)
+        result.append(item)
+    return result
+
+
+def _queue_origin_key(item: typing.Any) -> tuple[str, str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    origin = item.get("origin")
+    if not isinstance(origin, dict):
+        return None
+    try:
+        return (origin["assistant_id"], origin["thread_id"], origin["task_id"])
+    except KeyError:
+        return None
 
 
 async def _submit_after_minute(
@@ -420,3 +566,73 @@ async def _submit_after_minute(
     return (
         datetime.datetime.now(datetime.timezone.utc) - last_submit
     ).total_seconds() > 60
+
+
+def _build_batch_policy(
+    *,
+    max_batch_size: int | None,
+    idle_flush_seconds: float | None,
+    max_wait_seconds: float | None,
+) -> BatchPolicy | None:
+    if (
+        max_batch_size is None
+        and idle_flush_seconds is None
+        and max_wait_seconds is None
+    ):
+        return None
+    return BatchPolicy(
+        max_batch_size=max_batch_size,
+        idle_flush_seconds=idle_flush_seconds,
+        max_wait_seconds=max_wait_seconds,
+    )
+
+
+def _tasks_to_submit(
+    tasks: typing.Sequence[QueueItem[T]], policy: BatchPolicy | None
+) -> list[QueueItem[T]]:
+    if policy is None or policy.max_batch_size is None:
+        return list(tasks)
+    return list(tasks[: policy.max_batch_size])
+
+
+def _policy_should_submit(
+    tasks: typing.Sequence[QueueItem[typing.Any]], policy: BatchPolicy
+) -> bool:
+    if not tasks:
+        return False
+    if policy.max_batch_size is not None and len(tasks) >= policy.max_batch_size:
+        return True
+    delay = _next_flush_delay(tasks, policy)
+    return delay is not None and delay <= 0
+
+
+def _policy_should_flush(
+    tasks: typing.Sequence[QueueItem[typing.Any]], policy: BatchPolicy
+) -> bool:
+    if not tasks:
+        return False
+    delay = _next_flush_delay(tasks, policy)
+    return delay is not None and delay <= 0
+
+
+def _next_flush_delay(
+    tasks: typing.Sequence[QueueItem[typing.Any]], policy: BatchPolicy
+) -> float | None:
+    due_times = _flush_due_times(tasks, policy)
+    if not due_times:
+        return None
+    return max(0, min(due_times) - time.time())
+
+
+def _flush_due_times(
+    tasks: typing.Sequence[QueueItem[typing.Any]], policy: BatchPolicy
+) -> list[float]:
+    if not tasks:
+        return []
+    enqueued_times = [task.get("enqueued_at", time.time()) for task in tasks]
+    due_times = []
+    if policy.idle_flush_seconds is not None:
+        due_times.append(max(enqueued_times) + policy.idle_flush_seconds)
+    if policy.max_wait_seconds is not None:
+        due_times.append(min(enqueued_times) + policy.max_wait_seconds)
+    return due_times
