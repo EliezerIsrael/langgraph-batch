@@ -1,13 +1,14 @@
+from __future__ import annotations
+
+import functools
 import io
 import json
 import typing
 
-from openai import AsyncOpenAI
 from typing_extensions import TypedDict
 
-from examples.batch_bridge.errors import BatchIngestException
-from batch_bridge._base import Bridge, CompiledBridge
-import functools
+from langgraph_batch._base import BatchDecision, Bridge, CompiledBridge
+from langgraph_batch.errors import BatchIngestException
 
 if typing.TYPE_CHECKING:
     from openai import AsyncOpenAI
@@ -67,13 +68,27 @@ class Task(TypedDict, total=False):
     body: CompletionInputs
 
 
-def patch_openai(client: typing.Optional["AsyncOpenAI"] = None) -> AsyncOpenAI:
+def patch_openai(
+    client: typing.Optional["AsyncOpenAI"] = None,
+    *,
+    graph_id: str = "LangGraphBatch",
+    thread_id: str | None = None,
+    poll_interval_seconds: float = 30,
+    should_submit: typing.Optional[
+        typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
+    ] = None,
+) -> AsyncOpenAI:
     from openai import AsyncOpenAI
     from openai._types import NotGiven
 
     if client is None:
         client = AsyncOpenAI()
-    bridge = OpenAIBridge(client)
+    bridge = OpenAIBridge(
+        client,
+        graph_id=graph_id,
+        poll_interval_seconds=poll_interval_seconds,
+        should_submit=should_submit,
+    )
 
     @functools.wraps(client.chat.completions.create)
     async def async_openai_completions(
@@ -81,7 +96,7 @@ def patch_openai(client: typing.Optional["AsyncOpenAI"] = None) -> AsyncOpenAI:
         **kwargs: typing.Any,
     ) -> typing.Any:
         to_send = {k: v for k, v in kwargs.items() if not isinstance(v, NotGiven)}
-        return await bridge.wait(CompletionInputs(**to_send))
+        return await bridge.wait(CompletionInputs(**to_send), thread_id=thread_id)
 
     client.chat.completions.create = async_openai_completions
 
@@ -91,7 +106,11 @@ def patch_openai(client: typing.Optional["AsyncOpenAI"] = None) -> AsyncOpenAI:
 def OpenAIBridge(
     client: typing.Optional["AsyncOpenAI"] = None,
     *,
-    graph_id: str = "BatchBridge",
+    graph_id: str = "LangGraphBatch",
+    poll_interval_seconds: float = 30,
+    should_submit: typing.Optional[
+        typing.Callable[[list[typing.Any], typing.Any], BatchDecision]
+    ] = None,
 ) -> CompiledBridge[CompletionInputs, CompletionOutputs]:
     handler = OpenAIHandler(client)
     return Bridge(
@@ -99,11 +118,13 @@ def OpenAIBridge(
         handler.poll,
         graph_id=graph_id,
         __output_coercer__=handler.coerce_response,
+        poll_interval_seconds=poll_interval_seconds,
+        should_submit=should_submit,
     )
 
 
 class OpenAIHandler:
-    def __init__(self, client: AsyncOpenAI):
+    def __init__(self, client: typing.Optional["AsyncOpenAI"]):
         from openai import AsyncOpenAI
         from openai.types.chat import ChatCompletion
 
@@ -112,15 +133,15 @@ class OpenAIHandler:
         self.client = client
         self.coerce_response = lambda response: ChatCompletion(**response)
 
-    async def submit(self, tasks: list[list[CompletionInputs]]) -> dict:
+    async def submit(self, tasks: list[CompletionInputs]) -> str:
         """
         Submits a batch of tasks to OpenAI using an in-memory JSONL file.
 
         Args:
-            tasks (list[list[dict[str, str]]]): list of tasks to be submitted.
+            tasks: Chat completion request payloads to submit.
 
         Returns:
-            dict: The created batch object from the API.
+            str: The created batch ID from the API.
         """
         # Create in-memory JSONL string from tasks
         # Task is a list of messages
@@ -137,6 +158,7 @@ class OpenAIHandler:
         )
         jsonl_bytes = jsonl_str.encode("utf-8")
         in_memory_file = io.BytesIO(jsonl_bytes)
+        in_memory_file.name = "batch.jsonl"
 
         # Upload the in-memory file for batch processing
         batch_input_file = await self.client.files.create(
@@ -154,7 +176,7 @@ class OpenAIHandler:
 
         return batch_object.id
 
-    async def poll(self, batch_id: str) -> typing.Optional[list[dict[str, str]]]:
+    async def poll(self, batch_id: str) -> typing.Optional[dict[str, typing.Any]]:
         """
             Polls a batch job and, if complete, retrieves and parses the results.
 
@@ -162,7 +184,8 @@ class OpenAIHandler:
             batch_id (str): The ID of the batch job to poll.
 
         Returns:
-            list[dict[str, str]] or None: The list of parsed results if the job is complete; otherwise, None.
+            Result payloads keyed by OpenAI custom_id if the job is complete;
+            otherwise, None.
         """
         batch_obj = await self.client.batches.retrieve(batch_id)
         if batch_obj.status == "failed":
@@ -171,17 +194,34 @@ class OpenAIHandler:
             return None
 
         result_file_id = batch_obj.output_file_id
+        if result_file_id is None:
+            raise BatchIngestException(
+                f"Batch {batch_id} completed without an output file"
+            )
         result_content = (await self.client.files.content(result_file_id)).content
 
-        # Parse JSONL content from the result file into a list of objects
-        results = []
+        # Parse JSONL content by custom_id. OpenAI batch output ordering is not a
+        # contract callers should rely on.
+        results = {}
         for line in result_content.decode("utf-8").splitlines():
             if line.strip():
                 data = json.loads(line)
+                custom_id = data.get("custom_id")
+                if custom_id is None:
+                    raise BatchIngestException(
+                        f"Batch {batch_id} returned a line without custom_id"
+                    )
                 if (response := data.get("response")) and (
                     body := response.get("body")
                 ):
-                    results.append(body)
+                    results[custom_id] = body
+                elif error := data.get("error"):
+                    results[custom_id] = {
+                        "__langgraph_batch__": {
+                            "kind": "exception",
+                            "detail": json.dumps(error),
+                        }
+                    }
                 else:
-                    results.append(data)
+                    results[custom_id] = data
         return results

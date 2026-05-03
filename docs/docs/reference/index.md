@@ -1,14 +1,29 @@
 ---
 title: Reference
-description: API reference for BatchBridge
+description: API reference for LangGraph Batch
 ---
 
 # API Reference
 
-Welcome to the BatchBridge API reference! The documentation is organized into three main sections:
+## Public API
 
-## [BatchBridge](index.md)
+::: langgraph_batch
+    options:
+      members:
+        - Bridge
+        - OpenAIBridge
+        - AnthropicBridge
+        - patch_openai
+        - LocalGraphScheduler
+        - PostgresScheduler
+        - DurableLangGraphBatchScheduler
+        - register_graph
+        - set_scheduler
+        - wait
 
-Core batch processing utilities:
+## Errors
 
-- [`Bridge`](index.md#batch_bridge.Bridge) - Stateless batch processing
+::: langgraph_batch.errors
+    options:
+      members:
+        - BatchIngestException

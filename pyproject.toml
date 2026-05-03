@@ -1,17 +1,39 @@
 [project]
-name = "batch-bridge"
+name = "langgraph-batch"
 version = "0.0.1-rc0"
-description = "Prebuilt utilities for memory management and retrieval."
+description = "Batch API bridge utilities for LangGraph applications."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
 dependencies = [
-    "langgraph>=0.2.66",
-    "langgraph-api>=0.0.33",
+    "langgraph>=1.0.0",
 ]
 
-[project.packages]
-find = { where = ["src"] }
+[project.urls]
+Homepage = "https://github.com/langchain-ai/langgraph-batch"
+Documentation = "https://langchain-ai.github.io/langgraph-batch/"
+Source = "https://github.com/langchain-ai/langgraph-batch"
+Issues = "https://github.com/langchain-ai/langgraph-batch/issues"
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.52.0"]
+openai = ["openai>=1.61.1"]
+postgres = [
+    "langgraph-checkpoint-postgres>=3.0.0",
+    "psycopg[binary]>=3.2",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -20,7 +42,7 @@ build-backend = "hatchling.build"
 [dependency-groups]
 dev = [
     "anyio>=4.8.0",
-    "langgraph-cli[inmem]>=0.1.70",
+    "langgraph-cli[inmem]>=0.4.8",
     "pytest>=8.3.4",
     "pytest-watch>=4.2.0",
     "pytest-xdist>=3.6.1",
@@ -81,3 +103,6 @@ exclude = [
     ".venv*/**",
     "pytest.ini",
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/langgraph_batch"]

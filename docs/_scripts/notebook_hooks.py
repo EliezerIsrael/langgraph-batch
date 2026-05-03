@@ -3,11 +3,14 @@ import os
 import re
 from typing import Any, Dict
 
-from mkdocs.structure.files import Files, File
+from generate_api_reference_links import update_markdown_with_imports
+from mkdocs.structure.files import File, Files
 from mkdocs.structure.pages import Page
 
-from notebook_convert import convert_notebook
-from generate_api_reference_links import update_markdown_with_imports
+try:
+    from notebook_convert import convert_notebook
+except ModuleNotFoundError:
+    convert_notebook = None
 
 logger = logging.getLogger(__name__)
 logging.basicConfig()
@@ -21,7 +24,7 @@ class NotebookFile(File):
 
 
 def on_files(files: Files, **kwargs: Dict[str, Any]):
-    if DISABLED:
+    if DISABLED or convert_notebook is None:
         return files
     new_files = Files([])
     for file in files:
@@ -110,6 +113,8 @@ def on_page_markdown(markdown: str, page: Page, **kwargs: Dict[str, Any]):
     if DISABLED:
         return markdown
     if page.file.src_path.endswith(".ipynb"):
+        if convert_notebook is None:
+            return markdown
         logger.info("Processing Jupyter notebook: %s", page.file.src_path)
         markdown = convert_notebook(page.file.abs_src_path)
 

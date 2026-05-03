@@ -147,7 +147,9 @@ class ImportInformation(TypedDict):
 
 
 def _get_imports(
-    code: str, doc_title: str, package_ecosystem: Literal["langchain", "langgraph", "langmem"]
+    code: str,
+    doc_title: str,
+    package_ecosystem: Literal["langchain", "langgraph", "langmem"],
 ) -> List[ImportInformation]:
     """Get imports from the given code block.
 
@@ -227,7 +229,7 @@ def _get_imports(
                     print(f"Skipping {module}.{class_name}")
                     # Not in our well-known objects list
                     continue
-                
+
                 namespace = WELL_KNOWN_LANGMEM_OBJECTS[(module, class_name)]
                 url = (
                     _LANGMEM_API_REFERENCE
@@ -305,7 +307,6 @@ def update_markdown_with_imports(markdown: str) -> str:
         """
         indent = match.group("indent")
         code_block = match.group("code")
-        language = match.group("language")  # Preserve the language from the regex match
         # Retrieve import information from the code block
         imports = get_imports(code_block, "__unused__")
 
